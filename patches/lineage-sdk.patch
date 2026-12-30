@@ -1,0 +1,16 @@
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/ProfileTriggerHelper.java b/lineage/lib/main/java/org/lineageos/platform/internal/ProfileTriggerHelper.java
+index 09e4fc4b25a85f7c1dfbb837d0b709c35dcd0766..819bf755b89cda55a05517984c47f9b75dbd807c 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/ProfileTriggerHelper.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/ProfileTriggerHelper.java
+@@ -189,6 +189,11 @@ public class ProfileTriggerHelper extends BroadcastReceiver {
+     }
+ 
+     private String getActiveSSID() {
++        // WifiManager is optional when the device does not publish the Wi-Fi
++        // feature.  Profiles must not take system_server down in that case.
++        if (mWifiManager == null) {
++            return null;
++        }
+         WifiInfo wifiinfo = mWifiManager.getConnectionInfo();
+         if (wifiinfo == null) {
+             return null;

@@ -1,0 +1,81 @@
+type sh02j_display_color_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(display_color, sh02j_display_color_hwservice)
+
+type sh02j_dpmQmiMgr_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(dpmQmiMgr, sh02j_dpmQmiMgr_hwservice)
+
+type sh02j_hal_bluetooth_default_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(hal_bluetooth_default, sh02j_hal_bluetooth_default_hwservice)
+
+type sh02j_hal_gnss_default_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(hal_gnss_default, sh02j_hal_gnss_default_hwservice)
+
+type sh02j_hal_graphics_composer_default_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(hal_graphics_composer_default, sh02j_hal_graphics_composer_default_hwservice)
+
+type sh02j_hal_nfc_default_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(hal_nfc_default, sh02j_hal_nfc_default_hwservice)
+
+type sh02j_qdutils_disp_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(qdutils_disp, sh02j_qdutils_disp_hwservice)
+
+type sh02j_qteeconnector_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(qteeconnector, sh02j_qteeconnector_hwservice)
+
+type sh02j_qti_iop_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(qti_iop, sh02j_qti_iop_hwservice)
+
+type sh02j_qti_perf_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(qti_perf, sh02j_qti_perf_hwservice)
+
+type sh02j_rild_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(rild, sh02j_rild_hwservice)
+
+type sh02j_sharp_appnotifier_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(sharp_appnotifier, sh02j_sharp_appnotifier_hwservice)
+
+type sh02j_sharp_display_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(sharp_display, sh02j_sharp_display_hwservice)
+
+type sh02j_sharp_thermal_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(sharp_thermal, sh02j_sharp_thermal_hwservice)
+
+type sh02j_tui_comm_hwservice, hwservice_manager_type, protected_hwservice;
+add_hwservice(tui_comm, sh02j_tui_comm_hwservice)
+
+# The Qualcomm thermal daemon links the Sharp IThermal interface.
+hwbinder_use(thermal-engine)
+allow thermal-engine sh02j_sharp_thermal_hwservice:hwservice_manager find;
+binder_call(thermal-engine, sharp_thermal)
+binder_call(sharp_thermal, thermal-engine)
+
+allow hal_camera_default sh02j_qti_perf_hwservice:hwservice_manager find;
+binder_call(hal_camera_default, qti_perf)
+allow { display_color qdutils_disp sharp_display } sh02j_hal_graphics_composer_default_hwservice:hwservice_manager find;
+binder_call({ display_color qdutils_disp sharp_display }, hal_graphics_composer_default)
+
+type sh02j_display_vndservice, vndservice_manager_type;
+vndbinder_use(shdisplayextentionmanager)
+vndbinder_use(sharp_display)
+vndbinder_use(mm_pp_dpps)
+add_service(shdisplayextentionmanager, sh02j_display_vndservice)
+allow { sharp_display mm_pp_dpps } sh02j_display_vndservice:service_manager find;
+binder_call({ sharp_display mm_pp_dpps }, shdisplayextentionmanager)
+binder_call(shdisplayextentionmanager, { sharp_display mm_pp_dpps })
+
+type sh02j_cne_hwservice, hwservice_manager_type, protected_hwservice;
+hwbinder_use(cnd)
+add_hwservice(cnd, sh02j_cne_hwservice)
+get_prop({ cnd netmgrd dpmQmiMgr display_color qdutils_disp qteeconnector qti_iop qti_perf sharp_appnotifier sharp_display sharp_thermal tui_comm }, hwservicemanager_prop)
+vndbinder_use(hal_graphics_composer_default)
+# AIDL services register with servicemanager, which reads their peer contexts.
+binder_use({ hal_light_default hal_vibrator_default hal_power_default })
+allow hal_nfc_default tee_device:chr_file rw_file_perms;
+
+# CAF HWC publishes display.qservice on /dev/vndbinder. SurfaceFlinger
+# (a core domain) talks to HWC via the graphics composer HAL instead.
+type sh02j_qdisplay_vndservice, vndservice_manager_type;
+add_service(hal_graphics_composer_default, sh02j_qdisplay_vndservice)
+vndbinder_use({ display_color qdutils_disp sharp_appnotifier hal_camera_default })
+allow { display_color qdutils_disp sharp_display sharp_appnotifier shdisplayextentionmanager hal_camera_default } sh02j_qdisplay_vndservice:service_manager find;
+binder_call({ sharp_appnotifier shdisplayextentionmanager hal_camera_default }, hal_graphics_composer_default)

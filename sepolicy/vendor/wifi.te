@@ -1,0 +1,19 @@
+# The OEM calibration process writes this one fixed path before ueventd
+# handles the firmware request. Supplicant uses /data/vendor/wifi/wpa.
+typeattribute wcnss_service data_between_core_and_vendor_violators;
+allow wcnss_service wcnss_device:chr_file rw_file_perms;
+allow wcnss_service wifi_data_file:dir { search write add_name };
+type_transition wcnss_service wifi_data_file:file sh02j_wlan_config "WCNSS_qcom_cfg.ini";
+allow wcnss_service sh02j_wlan_config:file create_file_perms;
+allow { wcnss_service cnss_daemon } sh02j_wlan_file:dir rw_dir_perms;
+allow { wcnss_service cnss_daemon } sh02j_wlan_file:file create_file_perms;
+allow hal_wifi_default self:global_capability_class_set sys_module;
+allow hal_wifi_default sh02j_wlan_module:system module_load;
+allow hal_wifi_default sh02j_wlan_module:file r_file_perms;
+allow hal_wifi_default sh02j_wifi_tcp_proc:file rw_file_perms;
+allow cnss_daemon sh02j_soc_id:file r_file_perms;
+allow cnss_daemon self:global_capability_class_set net_admin;
+allow cnss_daemon self:{ netlink_socket netlink_generic_socket } create_socket_perms_no_ioctl;
+allow cnss_daemon sysfs_net:file rw_file_perms;
+r_dir_file(wcnss_service, sh02j_firmware_file)
+allow wcnss_service sh02j_soc_id:file r_file_perms;

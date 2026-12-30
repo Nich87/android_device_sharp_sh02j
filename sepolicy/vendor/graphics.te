@@ -1,0 +1,28 @@
+allow { hal_graphics_composer_default hal_graphics_allocator_default } gpu_device:chr_file rw_file_perms;
+allow hal_graphics_composer_default mdss_rotator_device:chr_file rw_file_perms;
+allow hal_graphics_composer_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+# CAF's framebuffer backend reads max_brightness and opens brightness O_RDWR.
+r_dir_file(hal_graphics_composer_default, sysfs_leds)
+allow hal_graphics_composer_default sh02j_backlight:file rw_file_perms;
+allow hal_graphics_composer_default oemfs:dir search;
+r_dir_file({ hal_graphics_composer_default hal_graphics_allocator_default }, sysfs_kgsl)
+r_dir_file({ hal_graphics_composer_default mm_pp_dpps display_color sharp_display }, sysfs_graphics)
+allow { hal_graphics_composer_default mm_pp_dpps } sysfs_graphics:file w_file_perms;
+allow { mm_pp_dpps sharp_display display_color shdisplayextentionmanager } graphics_device:dir search;
+allow { mm_pp_dpps sharp_display display_color shdisplayextentionmanager } graphics_device:chr_file rw_file_perms;
+allow { mm_pp_dpps sharp_display display_color shdisplayextentionmanager } sh02j_display_file:dir rw_dir_perms;
+allow { mm_pp_dpps sharp_display display_color shdisplayextentionmanager } sh02j_display_file:file create_file_perms;
+# KGSL accounting is exposed on debugfs by this 3.18 driver. Read only the
+# process directory's SELinux label to identify SurfaceFlinger.
+r_dir_file(hal_memtrack_default, debugfs_kgsl)
+# A missing label is the normal non-SurfaceFlinger path. Keep app MLS intact.
+allow hal_memtrack_default { domain -appdomain }:dir getattr;
+dontaudit hal_memtrack_default appdomain:dir getattr;
+# The Adreno client probes debugfs even when KGSL accounting is unavailable.
+dontaudit { appdomain bootanim surfaceflinger hal_graphics_composer_default hal_graphics_allocator_default hal_camera_default } debugfs_kgsl:dir search;
+allow hal_graphics_composer_default sh02j_display_file:dir search;
+allow hal_graphics_composer_default diag_device:chr_file rw_file_perms;
+allowxperm hal_graphics_composer_default diag_device:chr_file ioctl 0x0020;
+allow init sh02j_pps_socket:sock_file { create setattr };
+allow surfaceflinger hal_graphics_composer_default:dir search;
+allow surfaceflinger hal_graphics_composer_default:file r_file_perms;

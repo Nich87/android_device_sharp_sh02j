@@ -1,0 +1,3 @@
+# Stock FeliCa lock control runs in the NFC domain.
+user=_app seinfo=platform name=jp.co.sharp.android.felicalockcontrol domain=nfc type=nfc_data_file
+

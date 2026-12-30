@@ -1,0 +1,56 @@
+diff --git a/linker/linker.cpp b/linker/linker.cpp
+index c87118b9fb61e66e8a0772e20cf49784ccee225f..2f75d1efb3487c5d59dd3e7896551f6608aa25a8 100644
+--- a/linker/linker.cpp
++++ b/linker/linker.cpp
+@@ -669,21 +669,8 @@ void parse_LD_SHIM_LIBS(const char* path) {
+     for (const auto& pair : android::base::Split(path, ":")) {
+       std::vector<std::string> pieces = android::base::Split(pair, "|");
+       if (pieces.size() != 2) continue;
+-      // If the path can be resolved, resolve it
+-      char buf[PATH_MAX];
+-      std::string resolved_path = pieces[0];
+-      if (access(pieces[0].c_str(), R_OK) != 0) {
+-        if (errno == ENOENT) {
+-          // no need to test for non-existing path. skip.
+-          continue;
+-        }
+-        // If not accessible, don't call realpath as it will just cause
+-        // SELinux denial spam. Use the path unresolved.
+-      } else if (realpath(pieces[0].c_str(), buf) != nullptr) {
+-        resolved_path = buf;
+-      }
+-      auto desc = std::pair<std::string, std::string>(resolved_path, pieces[1]);
+-      g_ld_all_shim_libs.push_back(desc);
++      // Even access(R_OK) on an unrelated target can trigger an SELinux denial.
++      g_ld_all_shim_libs.emplace_back(std::move(pieces[0]), std::move(pieces[1]));
+     }
+   }
+   reset_g_active_shim_libs();
+@@ -692,14 +679,20 @@ void parse_LD_SHIM_LIBS(const char* path) {
+ std::vector<const ShimDescriptor*> shim_matching_pairs(const char* path) {
+   std::vector<const ShimDescriptor*> matched_pairs;
+ 
+-  g_active_shim_libs.for_each([&](const ShimDescriptor* a_pair) {
+-    if (a_pair->first == path) {
+-      matched_pairs.push_back(a_pair);
+-    }
+-  });
+-
++  const char* name = basename(path);
+   g_active_shim_libs.remove_if([&](const ShimDescriptor* a_pair) {
+-    return a_pair->first == path;
++    const std::string& target = a_pair->first;
++    if (target != path) {
++      // Resolve directory aliases (e.g. /system/vendor) only for a plausible
++      // match. A shared basename alone must never select a shim.
++      if (strcmp(basename(target.c_str()), name) != 0) return false;
++      char resolved[PATH_MAX];
++      if (realpath(target.c_str(), resolved) == nullptr || strcmp(resolved, path) != 0) {
++        return false;
++      }
++    }
++    matched_pairs.push_back(a_pair);
++    return true;
+   });
+ 
+   return matched_pairs;

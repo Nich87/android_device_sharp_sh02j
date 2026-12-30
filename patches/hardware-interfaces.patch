@@ -1,0 +1,15 @@
+diff --git a/audio/core/all-versions/default/Device.cpp b/audio/core/all-versions/default/Device.cpp
+index 6260ba1979acbe9ca6ecb7d99265efd8f8456d3b..738bd0490e59a1619e37337dcde35a7dd1924979 100644
+--- a/audio/core/all-versions/default/Device.cpp
++++ b/audio/core/all-versions/default/Device.cpp
+@@ -374,7 +374,9 @@ Return<void> Device::debugDump(const hidl_handle& fd) {
+ #endif
+ 
+ Return<void> Device::debug(const hidl_handle& fd, const hidl_vec<hidl_string>& /* options */) {
+-    if (fd.getNativeHandle() != nullptr && fd->numFds == 1) {
++    // Some legacy modules (including the Oreo USB HAL) have no dump callback.
++    if (!mIsClosed && mDevice != nullptr && mDevice->dump != nullptr &&
++        fd.getNativeHandle() != nullptr && fd->numFds == 1) {
+         analyzeStatus("dump", mDevice->dump(mDevice, fd->data[0]));
+     }
+     return Void();

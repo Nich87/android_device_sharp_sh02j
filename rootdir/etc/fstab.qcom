@@ -1,0 +1,28 @@
+# Normal-boot fstab.  Keep the file in both the root ramdisk and /vendor/etc:
+# Android 11 first-stage init must read it before /vendor can be mounted.
+# The SH-02J kernel exposes p32/p33 with dynamic block major 259 and its
+# earliest partition uevents do not reliably create the by-name links.  The
+# first-stage init fallback creates these fixed nodes from sysfs before fs_mgr
+# opens them, so use the physical nodes here rather than waiting for aliases.
+/dev/block/mmcblk0p33 /system       ext4 ro,barrier=1                                      wait,first_stage_mount
+/dev/block/mmcblk0p32 /vendor       ext4 ro,barrier=1                                      wait,first_stage_mount
+# FDE is intentionally disabled for the first bootable FeliCa bring-up.  The
+# SH-02J metadata/keymaster path is not ready yet; forceencrypt would make
+# fs_mgr reboot through vdc enablecrypto before the framework can start.
+/dev/block/bootdevice/by-name/userdata     /data         ext4 nosuid,nodev,noatime,barrier=1,noinit_itable,noauto_da_alloc,errors=panic wait,check,quota
+/dev/block/bootdevice/by-name/cache        /cache        ext4 nosuid,nodev,noatime,barrier=1,noinit_itable,noauto_da_alloc                         wait,check,notrim
+/dev/block/bootdevice/by-name/persist      /persist      ext4 nosuid,nodev,noatime,barrier=1,noinit_itable                                           wait,check,notrim
+# VFAT lacks security xattrs. Use the read-only SH-02J firmware context
+# declared by the board policy, including for ueventd firmware requests.
+/dev/block/bootdevice/by-name/modem        /firmware     vfat ro,context=u:object_r:sh02j_firmware_file:s0,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337 wait,notrim
+/dev/block/bootdevice/by-name/durable      /durable      ext4 nosuid,nodev,noatime,barrier=1,noinit_itable                                           wait,check,notrim
+/dev/block/bootdevice/by-name/tombstones   /tombstones   ext4 nosuid,nodev,noatime,barrier=1,noinit_itable                                           wait,check,notrim
+/dev/block/bootdevice/by-name/diagapp      /diagapp      ext4 nosuid,nodev,noatime,barrier=1,noinit_itable                                           wait,check,notrim
+/dev/block/bootdevice/by-name/dmac         /dmac         ext4 nosuid,nodev,noatime,barrier=1,noinit_itable                                           wait,check,notrim
+/dev/block/bootdevice/by-name/fotadata     /fota         vfat nosuid,nodev,noatime,fmask=0007,dmask=0007,gid=4011,uid=4011                           wait,notrim
+/dev/block/bootdevice/by-name/dsp          /dsp          ext4 ro,context=u:object_r:adsprpcd_file:s0,nosuid,nodev,barrier=1,noinit_itable                                                   wait,notrim
+/devices/soc/7864900.sdhci/mmc_host*       auto          vfat defaults                                                                             voldmanaged=sdcard1:auto,encryptable=footer
+/devices/soc/78db000.usb/msm_hsusb_host*   auto          vfat defaults                                                                             voldmanaged=usbotg:auto
+/dev/block/bootdevice/by-name/config       /frp          emmc defaults                                                                             defaults
+/dev/block/bootdevice/by-name/misc         /misc         emmc defaults                                                                             defaults
+/dev/block/zram0                            none          swap defaults                                                                             zramsize=805306368,notrim

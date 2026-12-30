@@ -1,0 +1,5 @@
+nfc.detectNfcServiceInitErr  u:object_r:sh02j_nfc_prop:s0 exact bool
+nfc.fccenpon.clf_rws         u:object_r:sh02j_nfc_prop:s0 exact string
+sys.sh02j.felica_init_ready  u:object_r:sh02j_felica_ready_prop:s0 exact bool
+sys.sh02j.usb_legacy_ready   u:object_r:sh02j_usb_ready_prop:s0 exact bool
+audio.offload.disable       u:object_r:exported3_default_prop:s0 exact bool

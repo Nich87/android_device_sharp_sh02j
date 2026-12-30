@@ -1,0 +1,4 @@
+service vendor.light-sh02j /vendor/bin/hw/android.hardware.lights-service.sh02j
+    class hal
+    user system
+    group system

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_showNavigationBar">true</bool>
+    <bool name="config_supportSystemNavigationKeys">true</bool>
+
+    <bool name="config_enableAutoPowerModes">true</bool>
+    <!-- Allow Deep Doze without a motion sensor until the Sensors HAL is restored. -->
+    <bool name="config_autoPowerModeUseMotionSensor">false</bool>
+
+    <!-- SH-02J stock backlight levels on the 1–255 scale. Use Android 11's
+         integer fallback for dim as well as minimum and default brightness. -->
+    <integer name="config_screenBrightnessSettingMinimum">2</integer>
+    <integer name="config_screenBrightnessSettingDefault">128</integer>
+    <integer name="config_screenBrightnessDim">1</integer>
+    <item name="config_screenBrightnessDimFloat" type="dimen" format="float">-2</item>
+</resources>

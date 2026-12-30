@@ -1,0 +1,28 @@
+# The Validity protocol uses named FIFOs in /dev/validity. The HAL is the
+# client, the daemon creates and removes each per-session channel.
+allow vfmService validity_device:dir rw_dir_perms;
+allow vfmService validity_device:fifo_file create_file_perms;
+allow hal_fingerprint_default validity_device:dir search;
+allow hal_fingerprint_default validity_device:fifo_file rw_file_perms;
+# Both peers run as system. Only the signal 0 liveness check is needed.
+allow vfmService hal_fingerprint_default:process signull;
+allow { vfmService hal_fingerprint_default } { vfsspi_device tee_device }:chr_file rw_file_perms;
+allow vfmService ion_device:chr_file rw_file_perms;
+allow vfmService uhid_device:chr_file rw_file_perms;
+allow vfmService input_device:dir r_dir_perms;
+allow vfmService input_device:chr_file r_file_perms;
+
+# This API 23 upgrade keeps the existing template stores. Both paths are
+# fixed in the OEM implementation. Limit access to their concrete labels.
+typeattribute vfmService data_between_core_and_vendor_violators;
+typeattribute hal_fingerprint_default data_between_core_and_vendor_violators;
+allow { vfmService hal_fingerprint_default } { validity_data_file fingerprintd_data_file fingerprint_vendor_data_file }:dir rw_dir_perms;
+allow vfmService { validity_data_file fingerprintd_data_file fingerprint_vendor_data_file }:file create_file_perms;
+allow hal_fingerprint_default validity_data_file:file r_file_perms;
+allow hal_fingerprint_default fingerprintd_data_file:file create_file_perms;
+
+# The daemon locks a regular PID file next to the per-session FIFOs.
+allow vfmService validity_device:dir setattr;
+allow vfmService validity_device:file create_file_perms;
+allow vfmService system_data_file:dir getattr;
+r_dir_file(vfmService, sh02j_firmware_file)

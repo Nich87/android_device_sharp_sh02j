@@ -1,0 +1,30 @@
+type sh02j_felica_init, domain, coredomain;
+type sh02j_felica_init_exec, exec_type, system_file_type, file_type;
+init_daemon_domain(sh02j_felica_init)
+
+# Init creates and relabels both directories before the ownership handoff.
+allow sh02j_felica_init self:global_capability_class_set { chown fowner };
+allow sh02j_felica_init { system_data_file misc_user_data_file sh02j_durable_file }:dir search;
+allow sh02j_felica_init nfc_data_file:dir { search getattr setattr };
+allow sh02j_felica_init nfc_data_file:file { getattr setattr };
+allow sh02j_felica_init nfc_data_file:lnk_file getattr;
+allow sh02j_felica_init { shell_exec toolbox_exec }:file rx_file_perms;
+# cmd activity broadcast, including the shell command result callback.
+allow sh02j_felica_init system_file:file rx_file_perms;
+binder_use(sh02j_felica_init)
+binder_call(sh02j_felica_init, system_server)
+binder_call(system_server, sh02j_felica_init)
+allow sh02j_felica_init activity_service:service_manager find;
+allow system_server sh02j_felica_init:fd use;
+
+system_internal_prop(sh02j_felica_ready_prop)
+system_internal_prop(sh02j_nfc_prop)
+system_internal_prop(sh02j_usb_ready_prop)
+get_prop(sh02j_felica_init, sh02j_nfc_prop)
+set_prop(sh02j_felica_init, sh02j_felica_ready_prop)
+userdebug_or_eng(`get_prop(shell, sh02j_felica_ready_prop)')
+set_prop(nfc, sh02j_nfc_prop)
+allow nfc sh02j_durable_file:dir search;
+allow nfc self:netlink_kobject_uevent_socket { create bind read getattr setopt };
+allow nfc system_suspend_hwservice:hwservice_manager find;
+binder_call(nfc, system_suspend_server)

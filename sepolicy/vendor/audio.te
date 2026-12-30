@@ -1,0 +1,8 @@
+r_dir_file(hal_audio_default, sysfs_thermal)
+allow hal_audio_default audio_device:chr_file rw_file_perms;
+allow hal_audio_default audio_vendor_data_file:dir rw_dir_perms;
+allow hal_audio_default audio_vendor_data_file:file create_file_perms;
+allow adsprpcd { qdsp_device xdsp_device ion_device }:chr_file rw_file_perms;
+# The sound monitor enumerates sysfs class directories at startup.
+allow hal_audio_default sysfs:dir { open read };
+allow hal_audio_default sh02j_soc_id:file r_file_perms;

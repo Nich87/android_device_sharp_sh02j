@@ -1,0 +1,306 @@
+# Copyright (c) 2013-2014, The Linux Foundation. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are
+# met:
+#     * Redistributions of source code must retain the above copyright
+#       notice, this list of conditions and the following disclaimer.
+#     * Redistributions in binary form must reproduce the above
+#       copyright notice, this list of conditions and the following
+#       disclaimer in the documentation and/or other materials provided
+#       with the distribution.
+#     * Neither the name of The Linux Foundation nor the names of its
+#       contributors may be used to endorse or promote products derived
+#       from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+#
+
+import /vendor/etc/init/hw/init.sharp.usb.rc
+
+on early-init
+    mkdir /firmware 0771 system system
+    mkdir /system 0777 root root
+    mkdir /dsp 0771 media media
+    mkdir /tombstones 0771 system system
+    mkdir /durable 0700 root root
+    mkdir /diagapp
+    mkdir /dmac
+    mkdir /fota
+
+on fs
+    wait /dev/block/platform/soc/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+    mount_all /vendor/etc/fstab.qcom
+    write /proc/sys/vm/swappiness 100
+    swapon_all /vendor/etc/fstab.qcom
+
+on post-fs-data
+    mkdir /persist/data/sfs 0700 system system
+    mkdir /persist/data/tz 0700 system system
+    mkdir /data/vendor/hbtp 0750 system system
+    mkdir /data/misc/dts 0770 media audio
+    mkdir /persist/display 0770 system graphics
+    chmod 0660 /persist/display/shgc.bin
+    mkdir /durable/touchpanel 0700 root root
+    mkdir /data/kisekae 0755 system system
+    mkdir /data/kisekae/default 0755 system system
+    mkdir /durable/phone 0751 radio radio
+    mkdir /durable/phone/log 0770 system radio
+    mkdir /data/.voldsd 0700 root root
+    symlink /diagapp /data/diagapp
+    mkdir /data/vendor/camera 0770 camera camera
+
+service qcamerasvr /vendor/bin/mm-qcamera-daemon
+    class late_start
+    user camera
+    group camera system inet input graphics
+
+on init
+   write /sys/module/qpnp_rtc/parameters/poweron_alarm 0
+    export PHONEBOOK_ILLUMINATION_DOCOMO 1
+    export PHONEBOOK_AUTOPHONETIC_PKG_DOCOMO jp.co.sharp.android.iwnnime.ml
+    write /sys/bus/msm_subsys/devices/subsys2/restart_level RELATED
+    write /sys/bus/msm_subsys/devices/subsys3/restart_level RELATED
+    write /sys/bus/msm_subsys/devices/subsys1/restart_level RELATED
+    write /sys/block/zram0/comp_algorithm lz4
+    write /sys/block/zram0/max_comp_streams 4
+    write /proc/sys/vm/page-cluster 0
+
+on property:persist.usb.chgdisabled=1
+    write /sys/class/power_supply/battery/charging_enabled 0
+
+on property:persist.usb.chgdisabled=0
+    write /sys/class/power_supply/battery/charging_enabled 1
+
+on property:persist.shbatt.shutdowndisabled=1
+    write /sys/class/power_supply/battery/capacity 50
+
+service qseecomd /vendor/bin/qseecomd
+   class core
+   user root
+   group root
+
+service gamed /vendor/bin/gamed
+   class main
+   user system
+   group system
+   disabled
+   socket gamed seqpacket 0640 system system
+
+service thermal-engine /vendor/bin/thermal-engine
+   class main
+   user root
+   socket thermal-send-client stream 0666 system system
+   socket thermal-recv-client stream 0660 system system
+   socket thermal-recv-passive-client stream 0666 system system
+   socket thermal-send-rule stream 0660 system system
+   group root system graphics
+   critical
+
+on boot
+    start rmt_storage
+    chmod 0660 /sys/devices/soc.0/78b7000.i2c/i2c-3/3-0020/input/input0/secure_touch_enable
+    chmod 0440 /sys/devices/soc.0/78b7000.i2c/i2c-3/3-0020/input/input0/secure_touch
+    chmod 0660 /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/secure_touch_enable
+    chmod 0440 /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/secure_touch
+    chown system drmrpc /sys/devices/soc.0/78b7000.i2c/i2c-3/3-0020/input/input0/secure_touch_enable
+    chown system drmrpc /sys/devices/soc.0/78b7000.i2c/i2c-3/3-0020/input/input0/secure_touch
+    chown system drmrpc /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/secure_touch_enable
+    chown system drmrpc /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/secure_touch
+    chown system system /sys/class/leds/lcd-backlight/max_brightness
+    chown system system /sys/class/leds/red/max_brightness
+    chown system system /sys/class/leds/red/blink
+    chown system system /sys/class/leds/red/blink_brightness
+    chown system system /sys/class/leds/red/dim
+    chown system system /sys/class/leds/red/pause_lo
+    chown system system /sys/class/leds/red/pause_hi
+    chown system system /sys/class/leds/red/read_reg
+    chown system system /sys/class/leds/red/write_reg
+    chown system system /sys/class/leds/green/max_brightness
+    chown system system /sys/class/leds/green/blink
+    chown system system /sys/class/leds/green/blink_brightness
+    chown system system /sys/class/leds/green/dim
+    chown system system /sys/class/leds/green/pause_lo
+    chown system system /sys/class/leds/green/pause_hi
+    chown system system /sys/class/leds/green/read_reg
+    chown system system /sys/class/leds/green/write_reg
+    chown system system /sys/class/leds/blue/max_brightness
+    chown system system /sys/class/leds/blue/blink
+    chown system system /sys/class/leds/blue/blink_brightness
+    chown system system /sys/class/leds/blue/dim
+    chown system system /sys/class/leds/blue/pause_lo
+    chown system system /sys/class/leds/blue/pause_hi
+    chown system system /sys/class/leds/blue/read_reg
+    chown system system /sys/class/leds/blue/write_reg
+    chown system system /sys/class/leds/red2/brightness
+    chown system system /sys/class/leds/red2/max_brightness
+    chown system system /sys/class/leds/red2/blink
+    chown system system /sys/class/leds/red2/blink_brightness
+    chown system system /sys/class/leds/red2/dim
+    chown system system /sys/class/leds/red2/pause_lo
+    chown system system /sys/class/leds/red2/pause_hi
+    chown system system /sys/class/leds/red2/read_reg
+    chown system system /sys/class/leds/red2/write_reg
+    chown system system /sys/class/leds/green2/brightness
+    chown system system /sys/class/leds/green2/max_brightness
+    chown system system /sys/class/leds/green2/blink
+    chown system system /sys/class/leds/green2/blink_brightness
+    chown system system /sys/class/leds/green2/dim
+    chown system system /sys/class/leds/green2/pause_lo
+    chown system system /sys/class/leds/green2/pause_hi
+    chown system system /sys/class/leds/green2/read_reg
+    chown system system /sys/class/leds/green2/write_reg
+    chown system system /sys/class/leds/blue2/brightness
+    chown system system /sys/class/leds/blue2/max_brightness
+    chown system system /sys/class/leds/blue2/blink
+    chown system system /sys/class/leds/blue2/blink_brightness
+    chown system system /sys/class/leds/blue2/dim
+    chown system system /sys/class/leds/blue2/pause_lo
+    chown system system /sys/class/leds/blue2/pause_hi
+    chown system system /sys/class/leds/blue2/read_reg
+    chown system system /sys/class/leds/blue2/write_reg
+    chown system system /sys/class/leds/red3/brightness
+    chown system system /sys/class/leds/red3/max_brightness
+    chown system system /sys/class/leds/red3/blink
+    chown system system /sys/class/leds/red3/blink_brightness
+    chown system system /sys/class/leds/red3/dim
+    chown system system /sys/class/leds/red3/pause_lo
+    chown system system /sys/class/leds/red3/pause_hi
+    chown system system /sys/class/leds/red3/read_reg
+    chown system system /sys/class/leds/red3/write_reg
+    chown system system /sys/class/leds/green3/brightness
+    chown system system /sys/class/leds/green3/max_brightness
+    chown system system /sys/class/leds/green3/blink
+    chown system system /sys/class/leds/green3/blink_brightness
+    chown system system /sys/class/leds/green3/dim
+    chown system system /sys/class/leds/green3/pause_lo
+    chown system system /sys/class/leds/green3/pause_hi
+    chown system system /sys/class/leds/green3/read_reg
+    chown system system /sys/class/leds/green3/write_reg
+    chown system system /sys/class/leds/blue3/brightness
+    chown system system /sys/class/leds/blue3/max_brightness
+    chown system system /sys/class/leds/blue3/blink
+    chown system system /sys/class/leds/blue3/blink_brightness
+    chown system system /sys/class/leds/blue3/dim
+    chown system system /sys/class/leds/blue3/pause_lo
+    chown system system /sys/class/leds/blue3/pause_hi
+    chown system system /sys/class/leds/blue3/read_reg
+    chown system system /sys/class/leds/blue3/write_reg
+    mkdir /durable/recovery_log 0700 root root
+
+service ppd /vendor/bin/mm-pp-dpps
+    class late_start
+    disabled
+    user system
+    socket pps stream 0660 system system
+    group system graphics
+
+on property:init.svc.surfaceflinger=stopped
+    stop ppd
+
+on property:init.svc.surfaceflinger=running
+    start ppd
+
+on property:init.svc.surfaceflinger=restarting
+    stop ppd
+
+on property:init.svc.zygote=stopped
+    stop ppd
+
+on property:init.svc.zygote=running
+    start ppd
+
+on property:init.svc.zygote=restarting
+    stop ppd
+
+on charger
+    start thermal-engine
+
+service imsstarter /vendor/bin/init.qti.ims.sh
+    class main
+    oneshot
+
+on property:vold.decrypt=trigger_restart_framework
+    start imsstarter
+
+service imsqmidaemon /vendor/bin/imsqmidaemon
+    class main
+    user system
+    socket ims_qmid stream 0660 system radio
+    group radio log diag
+    disabled
+
+on property:service.qti.ims.enabled=1
+    start imsqmidaemon
+
+service imsdatadaemon /vendor/bin/imsdatadaemon
+    class main
+    user system
+    socket ims_datad stream 0660 system radio
+    group system wifi radio inet log diag
+    disabled
+
+on property:vendor.ims.QMI_DAEMON_STATUS=1
+    start imsdatadaemon
+
+service ims_rtp_daemon /vendor/bin/ims_rtp_daemon
+   # The IMS media client uses PermissionCache from the platform Binder ABI.
+   # Load it before a transitive dependency selects the restricted VNDK variant.
+   class main
+   user system
+   group radio diag inet log
+   disabled
+
+service vendor.imsrcsservice /vendor/bin/imsrcsd
+   class main
+   user system
+   group radio diag inet log
+   disabled
+
+on property:vendor.ims.DATA_DAEMON_STATUS=1
+    start ims_rtp_daemon
+    start vendor.imsrcsservice
+
+service hbtp /vendor/bin/hbtp_daemon
+    class main
+    user system
+    group system
+    disabled
+
+service adsprpcd /vendor/bin/adsprpcd
+    class main
+    user media
+    group media
+
+service per_mgr /vendor/bin/pm-service
+    class core
+    user system
+    group system net_raw
+
+service per_proxy /vendor/bin/pm-proxy
+    class core
+    user system
+    group system
+    disabled
+
+on property:init.svc.per_mgr=running
+    start per_proxy
+
+on property:sys.shutdown.requested=*
+    stop per_proxy
+
+on boot
+    write /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/fw_name PR1702898-s3528t_00260005_00380008.img
+    write /sys/devices/soc.0/78b8000.i2c/i2c-4/4-0020/input/input0/update_fw 1

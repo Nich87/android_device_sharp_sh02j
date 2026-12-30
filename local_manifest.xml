@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <project name="Nich87/android_device_sharp_sh02j" path="device/sharp/sh02j"
+           remote="github" revision="lineage-18.1" />
+  <project name="Nich87/android_kernel_sharp_msm8937" path="kernel/sharp/msm8937"
+           remote="github" revision="lineage-18.1" />
+</manifest>

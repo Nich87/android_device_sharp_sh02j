@@ -1,0 +1,71 @@
+{
+  "manifest": "fed547c557daea86389b10bf3e25ad6ae13114e2",
+  "project_count": 862,
+  "projects": {
+    "bionic": {
+      "name": "LineageOS/android_bionic",
+      "revision": "3a003876ad043c5280e0fbb334e8d17c3d941bfc",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "frameworks/av": {
+      "name": "LineageOS/android_frameworks_av",
+      "revision": "18186d8f9b4dcaff242ae9ea9b74e6827f14a1cc",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "frameworks/base": {
+      "name": "LineageOS/android_frameworks_base",
+      "revision": "557ec5dffbd8464d054931f890c1b51a0b76039b",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "hardware/interfaces": {
+      "name": "LineageOS/android_hardware_interfaces",
+      "revision": "203e87a39c04f30bc1f09f6c2306b701d6b97fe0",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "hardware/qcom-caf/msm8996/audio": {
+      "name": "LineageOS/android_hardware_qcom_audio",
+      "revision": "0fc4528a2b10fe4faf8a9c4959417957d264d419",
+      "upstream": "lineage-18.1-caf-msm8996"
+    },
+    "hardware/qcom-caf/msm8996/display": {
+      "name": "LineageOS/android_hardware_qcom_display",
+      "revision": "bc83fe53a24d54969bb0e3b9e8800035b3101431",
+      "upstream": "lineage-18.1-caf-msm8996"
+    },
+    "hardware/qcom-caf/thermal": {
+      "name": "LineageOS/android_hardware_qcom_thermal",
+      "revision": "08cefce67ef2ee2ad6faccad144665a50ca18673",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "lineage-sdk": {
+      "name": "LineageOS/android_lineage-sdk",
+      "revision": "5f1b14d27249f8b7f035060005e07ac9388e5470",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "packages/apps/Settings": {
+      "name": "LineageOS/android_packages_apps_Settings",
+      "revision": "858640c722705eab4a4b65eef420959f83683067",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "packages/apps/SetupWizard": {
+      "name": "LineageOS/android_packages_apps_SetupWizard",
+      "revision": "a965cffe53f566c0c29ffd4e11fe3bf3aac46d46",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "packages/modules/NetworkStack": {
+      "name": "platform/packages/modules/NetworkStack",
+      "revision": "88d4fd9cd4e49102d92cd7e6d8e270284e00e76e",
+      "upstream": "refs/tags/android-11.0.0_r46"
+    },
+    "system/core": {
+      "name": "LineageOS/android_system_core",
+      "revision": "d9e9c75fee6ff48a6cffbdfd727cb8f74ce39dd5",
+      "upstream": "refs/heads/lineage-18.1"
+    },
+    "system/apex": {
+      "name": "platform/system/apex",
+      "revision": "350b70f0ed2cf7e65dec83276bb440edbb90dbca",
+      "upstream": "refs/tags/android-11.0.0_r46"
+    }
+  }
+}

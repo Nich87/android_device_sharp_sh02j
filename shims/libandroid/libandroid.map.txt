@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+LIBANDROID {
+    global:
+        AAssetManager_fromJava;
+        AAssetManager_open;
+        AAsset_close;
+        AAsset_read;
+        ANativeWindow_lock;
+        ANativeWindow_setBuffersGeometry;
+        ANativeWindow_unlockAndPost;
+        android_getaddrinfofornetwork;
+        android_setsocknetwork;
+    local: *;
+};

@@ -1,0 +1,270 @@
+diff --git a/Android.mk b/Android.mk
+index 3d30355b269062f59132e9a93b3216fce4365c3b..0360b40bdbdb9d7d303ea6a4099d5093cd5399b5 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -8,7 +8,9 @@ ifneq ($(TARGET_IS_HEADLESS), true)
+                     $(sdm-libs)/hwc $(sdm-libs)/hwc2 gpu_tonemapper libdrmutils libdisplayconfig
+ endif
+ 
++ifneq ($(BOARD_USES_PREBUILT_QCOM_GRALLOC),true)
+ display-hals += gralloc
++endif
+ 
+ ifneq ($(TARGET_PROVIDES_LIBLIGHT),true)
+ display-hals += liblight
+diff --git a/libmemtrack/Android.mk b/libmemtrack/Android.mk
+index 10fd40a9d9921a1663b2e21ddc742503f5d615d9..3f2a0e47fd85424d01a23e5e1bdf944d7c14cf2b 100644
+--- a/libmemtrack/Android.mk
++++ b/libmemtrack/Android.mk
+@@ -25,6 +25,10 @@ LOCAL_CFLAGS := -Wconversion -Wall -Werror -Wno-sign-conversion
+ LOCAL_CLANG  := true
+ LOCAL_SHARED_LIBRARIES := liblog
+ LOCAL_HEADER_LIBRARIES := libhardware_headers
++ifeq ($(BOARD_SH02J_KGSL_DEBUGFS),true)
++LOCAL_SRC_FILES := memtrack_msm.c kgsl_debugfs.c
++else
+ LOCAL_SRC_FILES := memtrack_msm.c kgsl.c
++endif
+ LOCAL_MODULE := memtrack.$(TARGET_BOARD_PLATFORM)
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/libqdutils/Android.bp b/libqdutils/Android.bp
+index 3166e8d01048a23746ff22db636e9b8d9b7a6ee5..63e253f4d2725c7c6de782e347cd4ac71d760392 100644
+--- a/libqdutils/Android.bp
++++ b/libqdutils/Android.bp
+@@ -19,8 +19,20 @@ cc_library_shared {
+     ],
+ }
+ 
+-cc_library_shared {
++// The gralloc metadata ABI must match the installed gralloc module.
++soong_config_module_type {
++    name: "msm8996_metadata_library",
++    module_type: "cc_library_shared",
++    config_namespace: "sh02j_display",
++    bool_variables: ["prebuilt_gralloc"],
++    properties: ["enabled"],
++}
++
++msm8996_metadata_library {
+     name: "libqdMetaData",
++    soong_config_variables: {
++        prebuilt_gralloc: { enabled: false },
++    },
+     vendor: true,
+     defaults: ["display_defaults"],
+     cflags: [
+diff --git a/sdm/libs/core/display_base.cpp b/sdm/libs/core/display_base.cpp
+index 08ef9a4bf918a9f764263dae770657bd961a8db9..cd78a3bc94697f84682d3ae9102ae2743d3ae02d 100644
+--- a/sdm/libs/core/display_base.cpp
++++ b/sdm/libs/core/display_base.cpp
+@@ -149,6 +149,8 @@ DisplayError DisplayBase::BuildLayerStackStats(LayerStack *layer_stack) {
+   HWLayersInfo &hw_layers_info = hw_layers_.info;
+ 
+   hw_layers_info.stack = layer_stack;
++  hw_layers_info.app_layer_count = 0;
++  hw_layers_info.gpu_target_index = 0;
+ 
+   for (auto &layer : layers) {
+     if (layer->composition == kCompositionGPUTarget) {
+@@ -161,7 +163,6 @@ DisplayError DisplayBase::BuildLayerStackStats(LayerStack *layer_stack) {
+   DLOGD_IF(kTagDisplay, "LayerStack layer_count: %d, app_layer_count: %d, gpu_target_index: %d, "
+            "display type: %d", layers.size(), hw_layers_info.app_layer_count,
+            hw_layers_info.gpu_target_index, display_type_);
+-
+   if (!hw_layers_info.app_layer_count) {
+     DLOGW("Layer count is zero");
+     return kErrorNoAppLayers;
+diff --git a/sdm/libs/core/strategy.cpp b/sdm/libs/core/strategy.cpp
+index 1dc26d2c2898a2c653cb6fae90de7c651e5fb9a7..d5e6702da93ca214416d1226d837fa3147110b90 100644
+--- a/sdm/libs/core/strategy.cpp
++++ b/sdm/libs/core/strategy.cpp
+@@ -116,7 +116,11 @@ DisplayError Strategy::Stop() {
+ 
+ DisplayError Strategy::GetNextStrategy(StrategyConstraints *constraints) {
+   if (extn_start_success_) {
+-    return strategy_intf_->GetNextStrategy(constraints);
++    DisplayError error = strategy_intf_->GetNextStrategy(constraints);
++    if (error == kErrorNone) {
++      return kErrorNone;
++    }
++    extn_start_success_ = false;
+   }
+ 
+   // Do not fallback to GPU if GPU comp is disabled.
+diff --git a/sdm/libs/hwc2/hwc_display.cpp b/sdm/libs/hwc2/hwc_display.cpp
+index a0ed1fc0d5d829ac8aa4fcd0b0eba7e71eb3c822..ad54d8fe6d0922c0469435107fb6d959e35d4288 100644
+--- a/sdm/libs/hwc2/hwc_display.cpp
++++ b/sdm/libs/hwc2/hwc_display.cpp
+@@ -707,6 +707,18 @@ HWC2::Error HWCDisplay::SetVsyncEnabled(HWC2::Vsync enabled) {
+ 
+ HWC2::Error HWCDisplay::SetPowerMode(HWC2::PowerMode mode) {
+   DLOGV("display = %d, mode = %s", id_, to_string(mode).c_str());
++
++  // The SH-02J stock 3.18 display driver cannot restore the SDM composition
++  // state after the primary panel is powered off: the following On succeeds,
++  // but every Prepare then fails with kErrorParameters/BadDisplay.  Leave the
++  // primary panel active until the driver resume path is fixed.  Framework
++  // blanking still hides the client target and this avoids a permanent black
++  // screen after timeout or a power-key cycle.
++  if (id_ == HWC_DISPLAY_PRIMARY && mode == HWC2::PowerMode::Off) {
++    DLOGW("Ignoring primary display power-off on SH-02J");
++    return HWC2::Error::None;
++  }
++
+   DisplayState state = kStateOff;
+   bool flush_on_error = flush_on_error_;
+ 
+diff --git a/libmemtrack/kgsl_debugfs.c b/libmemtrack/kgsl_debugfs.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0ec6e01ac0088410f75268c9aa41fa0f9322887
+--- /dev/null
++++ b/libmemtrack/kgsl_debugfs.c
+@@ -0,0 +1,148 @@
++/*
++ * Copyright (C) 2013 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include <errno.h>
++#include <stdbool.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/xattr.h>
++
++#include <hardware/memtrack.h>
++
++#include "memtrack_msm.h"
++
++#define ARRAY_SIZE(x) (sizeof(x)/sizeof(x[0]))
++#define min(x, y) ((x) < (y) ? (x) : (y))
++
++struct memtrack_record record_templates[] = {
++    {
++        .flags = MEMTRACK_FLAG_SMAPS_ACCOUNTED |
++                 MEMTRACK_FLAG_PRIVATE |
++                 MEMTRACK_FLAG_NONSECURE,
++    },
++    {
++        .flags = MEMTRACK_FLAG_SMAPS_UNACCOUNTED |
++                 MEMTRACK_FLAG_PRIVATE |
++                 MEMTRACK_FLAG_NONSECURE,
++    },
++};
++
++int kgsl_memtrack_get_memory(pid_t pid, enum memtrack_type type,
++                             struct memtrack_record *records,
++                             size_t *num_records)
++{
++    size_t allocated_records = min(*num_records, ARRAY_SIZE(record_templates));
++    FILE *fp;
++    char line[1024];
++    char tmp[128];
++    bool is_surfaceflinger = false;
++    size_t accounted_size = 0;
++    size_t unaccounted_size = 0;
++
++    *num_records = ARRAY_SIZE(record_templates);
++
++    /* fastpath to return the necessary number of records */
++    if (allocated_records == 0) {
++        return 0;
++    }
++
++    // Only SurfaceFlinger needs the egl_image adjustment. Read its SELinux
++    // label from the proc directory without opening other processes' cmdlines.
++    if (type == MEMTRACK_TYPE_GRAPHICS) {
++        char context[128];
++        snprintf(tmp, sizeof(tmp), "/proc/%d", pid);
++        ssize_t len = getxattr(tmp, "security.selinux", context, sizeof(context) - 1);
++        if (len > 0) {
++            context[len] = '\0';
++            is_surfaceflinger = strcmp(context, "u:r:surfaceflinger:s0") == 0;
++        }
++    }
++
++    memcpy(records, record_templates,
++           sizeof(struct memtrack_record) * allocated_records);
++
++    snprintf(tmp, sizeof(tmp), "/sys/kernel/debug/kgsl/proc/%d/mem", pid);
++    fp = fopen(tmp, "r");
++    if (fp == NULL) {
++        return -errno;
++    }
++
++    /* Go through each line of <pid>/mem file and for every entry of type "gpumem"
++     * check if the gpubuffer entry is usermapped or not. If the entry is usermapped
++     * count the entry as accounted else count the entry as unaccounted.
++     */
++    while (1) {
++        unsigned long size;
++        char line_type[7];
++        char flags[9];
++        char line_usage[19];
++        int ret;
++
++        if (fgets(line, sizeof(line), fp) == NULL) {
++            break;
++        }
++
++        /* Format:
++         *  gpuaddr useraddr     size    id flags       type            usage sglen
++         * 545ba000 545ba000     4096     1 -----pY-     gpumem      arraybuffer     1
++         */
++        ret = sscanf(line, "%*x %*x %lu %*d %8s %6s %18s %*d\n",
++                     &size, flags, line_type, line_usage);
++        if (ret != 4 || strlen(flags) != 8) {
++            continue;
++        }
++
++        if (size == 0) {
++            fclose(fp);
++            return -EINVAL;
++        }
++
++        if (unaccounted_size + size < size) {
++            fclose(fp);
++            return -ERANGE;
++        }
++
++        if (type == MEMTRACK_TYPE_GL && strcmp(line_type, "gpumem") == 0) {
++
++            if (flags[6] == 'Y') {
++                if (accounted_size + size < accounted_size) {
++                    fclose(fp);
++                    return -ERANGE;
++                }
++
++                accounted_size += size;
++            } else {
++                unaccounted_size += size;
++            }
++        } else if (type == MEMTRACK_TYPE_GRAPHICS && strcmp(line_type, "ion") == 0) {
++            if (!is_surfaceflinger || strcmp(line_usage, "egl_image") != 0) {
++                unaccounted_size += size;
++            }
++        }
++    }
++
++    if (allocated_records > 0) {
++        records[0].size_in_bytes = accounted_size;
++    }
++    if (allocated_records > 1) {
++        records[1].size_in_bytes = unaccounted_size;
++    }
++
++    fclose(fp);
++
++    return 0;
++}

@@ -1,0 +1,156 @@
+/dev/(nfc_i2c_drv|nfc_gpio_drv|snfc_en|cxd224x-i2c|nfc-nci|nq-nci) u:object_r:nfc_device:s0
+/(vendor|system/vendor)/lib(64)?/hw/gralloc\.msm8937\.so u:object_r:same_process_hal_file:s0
+/(vendor|system/vendor)/lib(64)?/libRSDriver_adreno\.so u:object_r:same_process_hal_file:s0
+/vendor/bin/hw/android\.hardware\.nfc@1\.0-service u:object_r:hal_nfc_default_exec:s0
+/vendor/bin/hw/vendor\.qti\.esepowermanager@1\.0-service u:object_r:hal_nfc_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.drm@1\.0-service\.widevine u:object_r:hal_drm_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.drm@1\.3-service\.sh02j u:object_r:hal_drm_default_exec:s0
+/dev/adsprpc-smd u:object_r:qdsp_device:s0
+/dev/adsprpc-smd-secure u:object_r:xdsp_device:s0
+/(vendor|system/vendor)/bin/mm-qcamera-daemon u:object_r:hal_camera_default_exec:s0
+
+# Preserve the daemon transitions used by the legacy Qualcomm modem stack.
+/vendor/bin/rmt_storage u:object_r:rmt_storage_exec:s0
+/vendor/bin/pm-(service|proxy) u:object_r:per_mgr_exec:s0
+/dev/subsys_[^/]+ u:object_r:ssr_device:s0
+/vendor/bin/irsc_util u:object_r:irsc_util_exec:s0
+/vendor/bin/qseecomd u:object_r:tee_exec:s0
+/vendor/bin/wcnss_service u:object_r:wcnss_service_exec:s0
+/vendor/bin/hw/android\.hardware\.bluetooth@1\.0-service-qti u:object_r:hal_bluetooth_default_exec:s0
+/dev/vfsspi u:object_r:vfsspi_device:s0
+/dev/(shub_io_.*|proximity_dev) u:object_r:sensors_device:s0
+
+# SH-02J Android 11 HALs
+/vendor/bin/hw/android\.hardware\.lights-service\.sh02j u:object_r:hal_light_default_exec:s0
+/vendor/bin/hw/android\.hardware\.vibrator-service\.sh02j u:object_r:hal_vibrator_default_exec:s0
+/vendor/bin/hw/android\.hardware\.power-service\.sh02j u:object_r:hal_power_default_exec:s0
+/vendor/bin/hw/android\.hardware\.thermal@2\.0-service\.qti u:object_r:hal_thermal_default_exec:s0
+
+# Qualcomm and Sharp devices
+/dev/kgsl(-[23]d[01])?                          u:object_r:gpu_device:s0
+/dev/msm_(audio_cal|hweffects|cad|fm|mvs|pcm_lp_dec|preproc_ctl|rtac|voicememo) u:object_r:audio_device:s0
+/dev/msm_(qcelp|evrc|wma|wmapro|alac|ape|amrnb|amrwb|amrwbplus|aac|multi_aac|a2dp|ac3)(_in)? u:object_r:audio_device:s0
+/dev/qseecom                                    u:object_r:tee_device:s0
+/dev/validity(/.*)?                             u:object_r:validity_device:s0
+/dev/msm_thermal_query                          u:object_r:thermal_device:s0
+/dev/(wcnss_ctrl|wcnss_wlan|wlan)               u:object_r:wcnss_device:s0
+/dev/diag                                       u:object_r:diag_device:s0
+/dev/(media|v4l-subdev)[0-9]+                   u:object_r:video_device:s0
+/dev/(msm|mdss)_rotator                         u:object_r:mdss_rotator_device:s0
+/dev/block/mmcblk0rpmb                          u:object_r:rpmb_device:s0
+/dev/block/mmcblk0p27                           u:object_r:boot_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/boot u:object_r:boot_block_device:s0
+/dev/block/mmcblk0p29                           u:object_r:recovery_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/recovery u:object_r:recovery_block_device:s0
+/dev/block/mmcblk0p33                           u:object_r:system_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/system u:object_r:system_block_device:s0
+/dev/block/mmcblk0p45                           u:object_r:sh02j_tombstones_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/tombstones u:object_r:sh02j_tombstones_block_device:s0
+/dev/block/mmcblk0p48                           u:object_r:misc_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/misc u:object_r:misc_block_device:s0
+/dev/block/mmcblk0p54                           u:object_r:metadata_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/metadata u:object_r:metadata_block_device:s0
+/dev/block/mmcblk0p63                           u:object_r:cache_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/cache u:object_r:cache_block_device:s0
+/dev/block/mmcblk0p62                           u:object_r:frp_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/(config|frp) u:object_r:frp_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/(modemst[12]|fsg|fsc) u:object_r:modem_efs_device:s0
+/dev/socket/thermal-(send-client|recv-client|recv-passive-client|send-rule) u:object_r:thermal_socket:s0
+/dev/socket/netmgr(/.*)?                        u:object_r:netmgr_socket:s0
+/dev/socket/netmgr_connect_socket               u:object_r:netmgr_socket:s0
+/dev/socket/qmux_[a-z]+(/.*)?                   u:object_r:qmux_socket:s0
+/dev/socket/ims_(qmid|datad)                    u:object_r:ims_socket:s0
+
+# The msm_subsys bus entries are symlinks. Label the underlying device paths too.
+/sys/devices/(platform/)?soc/[^/]+/subsys[0-9]+(/.*)? u:object_r:sysfs_ssr:s0
+/sys/devices/soc/[^/]+/power_supply/(battery|bms|usb|dc|parallel)(/.*)? u:object_r:sysfs_battery_supply:s0
+/sys/devices/soc/[^/]+/net/wlan[0-9]+/queues/rx-[0-9]+/rps_cpus u:object_r:sysfs_net:s0
+
+# Only the libraries loaded in the caller's graphics namespace.
+/vendor/lib/(libgsl|libgrallocutils|libqdMetaData|libadreno_utils|libllvm-glnext|libllvm-qcom|libCB|libC2D2|libc2d30-a3xx)\.so u:object_r:same_process_hal_file:s0
+/vendor/lib/modules/pronto/pronto_wlan\.ko       u:object_r:sh02j_wlan_module:s0
+/vendor/radio/qcril_database/qcril\.db          u:object_r:sh02j_radio_db:s0
+
+# Mounted filesystems and vendor application data
+/firmware                                       u:object_r:rootfs:s0
+/persist(/.*)?                                  u:object_r:sh02j_persist_file:s0
+/persist/(rfs|hlos_rfs)(/.*)?                   u:object_r:sh02j_rfs_file:s0
+/persist/data/(fpauthnr|sfs|tz)(/.*)?           u:object_r:sh02j_tee_file:s0
+/persist/display(/.*)?                          u:object_r:sh02j_display_file:s0
+/persist/time(/.*)?                             u:object_r:sh02j_time_file:s0
+/persist/(wlan|wifi)(/.*)?                      u:object_r:sh02j_wlan_file:s0
+/durable(/.*)?                                  u:object_r:sh02j_durable_file:s0
+/durable/felica(/.*)?                         u:object_r:nfc_data_file:s0
+/durable/shpwr(/.*)?                            u:object_r:sh02j_power_log:s0
+/durable/touchpanel(/.*)?                       u:object_r:sh02j_touch_log:s0
+/data/validity(/.*)?                            u:object_r:validity_data_file:s0
+/data/vendor/(misc/)?audio(/.*)?                u:object_r:audio_vendor_data_file:s0
+/data/vendor/camera(/.*)?                       u:object_r:camera_vendor_data_file:s0
+/data/vendor/radio(/.*)?                        u:object_r:radio_vendor_data_file:s0
+/data/vendor/location(/.*)?                     u:object_r:location_vendor_data_file:s0
+/data/vendor/netmgr(/.*)?                       u:object_r:netmgr_vendor_data_file:s0
+
+# Services using existing HAL implementations
+/vendor/bin/hw/vendor\.qti\.gnss@1\.0-service  u:object_r:hal_gnss_default_exec:s0
+/vendor/bin/hostapd                              u:object_r:hal_wifi_hostapd_default_exec:s0
+/vendor/bin/sensors\.qcom                       u:object_r:hal_sensors_default_exec:s0
+/vendor/bin/wcnss_filter                         u:object_r:hal_bluetooth_default_exec:s0
+
+# Dedicated domains for the stock init services
+/vendor/bin/vfmService                                                 u:object_r:vfmService_exec:s0
+/vendor/bin/thermal-engine                                             u:object_r:thermal-engine_exec:s0
+/vendor/bin/msm_irqbalance                                             u:object_r:msm_irqbalance_exec:s0
+/vendor/bin/adsprpcd                                                   u:object_r:adsprpcd_exec:s0
+/vendor/bin/time_daemon                                                u:object_r:time_daemon_exec:s0
+/vendor/bin/tftp_server                                                u:object_r:tftp_server_exec:s0
+/vendor/bin/netmgrd                                                    u:object_r:netmgrd_exec:s0
+/vendor/bin/ipacm-diag                                                 u:object_r:ipacm_diag_exec:s0
+/vendor/bin/cnd                                                        u:object_r:cnd_exec:s0
+/vendor/bin/imsqmidaemon                                               u:object_r:imsqmidaemon_exec:s0
+/vendor/bin/imsdatadaemon                                              u:object_r:imsdatadaemon_exec:s0
+/vendor/bin/dpmQmiMgr                                                  u:object_r:dpmQmiMgr_exec:s0
+/vendor/bin/ATFWD-daemon                                               u:object_r:atfwd_exec:s0
+/vendor/bin/loc_launcher                                               u:object_r:loc_launcher_exec:s0
+/vendor/bin/mlid                                                       u:object_r:mlid_exec:s0
+/vendor/bin/cnss-daemon                                                u:object_r:cnss_daemon_exec:s0
+/vendor/bin/mm-pp-dpps                                                 u:object_r:mm_pp_dpps_exec:s0
+/vendor/bin/shdisplayextentionmanager                                  u:object_r:shdisplayextentionmanager_exec:s0
+/vendor/bin/ims_rtp_daemon                                             u:object_r:ims_rtp_daemon_exec:s0
+/vendor/bin/imsrcsd                                                    u:object_r:imsrcsd_exec:s0
+/vendor/bin/wifidisplayhalservice                                      u:object_r:wifidisplayhalservice_exec:s0
+/vendor/bin/gamed                                                      u:object_r:gamed_exec:s0
+/vendor/bin/ssr_setup                                                  u:object_r:ssr_setup_exec:s0
+/vendor/bin/subsystem_ramdump                                          u:object_r:subsystem_ramdump_exec:s0
+/vendor/bin/hbtp_daemon                                                u:object_r:hbtp_daemon_exec:s0
+/vendor/bin/ftmdaemon                                                  u:object_r:ftmdaemon_exec:s0
+/vendor/bin/port-bridge                                                u:object_r:port_bridge_exec:s0
+/vendor/bin/qti                                                        u:object_r:qti_exec:s0
+/vendor/bin/fstman                                                     u:object_r:fstman_exec:s0
+/vendor/bin/cnss_diag                                                  u:object_r:cnss_diag_exec:s0
+/vendor/bin/ssr_diag                                                   u:object_r:ssr_diag_exec:s0
+/vendor/bin/LKCore                                                     u:object_r:lkcore_exec:s0
+/vendor/bin/hw/vendor\.display\.color@1\.0-service                     u:object_r:display_color_exec:s0
+/vendor/bin/hw/vendor\.qti\.hardware\.iop@1\.0-service                 u:object_r:qti_iop_exec:s0
+/vendor/bin/hw/vendor\.qti\.hardware\.perf@1\.0-service                u:object_r:qti_perf_exec:s0
+/vendor/bin/hw/vendor\.qti\.hardware\.qdutils_disp@1\.0-service-qti    u:object_r:qdutils_disp_exec:s0
+/vendor/bin/hw/vendor\.qti\.hardware\.qteeconnector@1\.0-service       u:object_r:qteeconnector_exec:s0
+/vendor/bin/hw/vendor\.qti\.hardware\.tui_comm@1\.0-service-qti        u:object_r:tui_comm_exec:s0
+/vendor/bin/hw/vendor\.sharp\.hardware\.appnotifier@1\.0-service       u:object_r:sharp_appnotifier_exec:s0
+/vendor/bin/hw/vendor\.sharp\.hardware\.display@1\.0-service           u:object_r:sharp_display_exec:s0
+/vendor/bin/hw/vendor\.sharp\.hardware\.thermal@1\.0-service           u:object_r:sharp_thermal_exec:s0
+/vendor/bin/init\.(class_main|qcom(\.class_core|\.crashdata|\.sdio|\.usb)?|qti\.ims)\.sh u:object_r:qti_init_shell_exec:s0
+/vendor/bin/lowi-server u:object_r:lowi_server_exec:s0
+/vendor/bin/xtra-daemon u:object_r:xtra_daemon_exec:s0
+
+/data/vendor/misc/qti_fp(/.*)?                  u:object_r:fingerprint_vendor_data_file:s0
+/persist/WCNSS_qcom_wlan_nv\.bin                 u:object_r:sh02j_wlan_file:s0
+/dev/block/mmcblk0p2                            u:object_r:sh02j_persist_block_device:s0
+/dev/block/mmcblk0p60                           u:object_r:sh02j_durable_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/persist u:object_r:sh02j_persist_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/durable u:object_r:sh02j_durable_block_device:s0
+/dev/block/mmcblk0p61                           u:object_r:sh02j_tee_block_device:s0
+/dev/block/mmcblk0p64                           u:object_r:userdata_block_device:s0
+/dev/block/(platform/soc/7824900\.sdhci|bootdevice)/by-name/userdata u:object_r:userdata_block_device:s0
+/dev/socket/pps                                 u:object_r:sh02j_pps_socket:s0
+/data/connectivity(/.*)?                        u:object_r:cnd_data_file:s0
+/data/vendor/tombstones/rfs(/.*)?               u:object_r:sh02j_rfs_dump_file:s0

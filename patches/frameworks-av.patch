@@ -1,0 +1,179 @@
+diff --git a/drm/mediadrm/plugins/clearkey/hidl/Android.bp b/drm/mediadrm/plugins/clearkey/hidl/Android.bp
+index c6afa60f9622d877e33d13c0d213f8bd7f7d5860..59f75c9700d270b8578a9753a126b29d51d5c5e1 100644
+--- a/drm/mediadrm/plugins/clearkey/hidl/Android.bp
++++ b/drm/mediadrm/plugins/clearkey/hidl/Android.bp
+@@ -112,3 +112,10 @@ cc_binary {
+     init_rc: ["android.hardware.drm@1.3-service-lazy.clearkey.rc"],
+     vintf_fragments: ["manifest_android.hardware.drm@1.3-service.clearkey.xml"],
+ }
++
++cc_binary {
++    name: "android.hardware.drm@1.3-service.sh02j",
++    defaults: ["clearkey_service_defaults"],
++    srcs: ["serviceSh02j.cpp"],
++    init_rc: ["android.hardware.drm@1.3-service.sh02j.rc"],
++}
+diff --git a/services/audioflinger/Threads.cpp b/services/audioflinger/Threads.cpp
+index f9a1d9cdcd6ba908a46740cb633651a5c5001c23..dc7943a2f544f502d3addd4840e78bdf84e52ca8 100644
+--- a/services/audioflinger/Threads.cpp
++++ b/services/audioflinger/Threads.cpp
+@@ -1928,7 +1928,9 @@ void AudioFlinger::PlaybackThread::onFirstRef()
+ {
+     if (mOutput == nullptr || mOutput->stream == nullptr) {
+         ALOGE("The stream is not open yet"); // This should not happen.
+-    } else {
++    } else if (mType != MIXER || !audio_is_linear_pcm(mFormat)) {
++        // A PCM mixer has no hardware decoder to report codec format changes.
++        // Avoid sending a callback binder for an unsupported HAL operation.
+         // setEventCallback will need a strong pointer as a parameter. Calling it
+         // here instead of constructor of PlaybackThread so that the onFirstRef
+         // callback would not be made on an incompletely constructed object.
+diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+index a592dea65cd42f311e663df35e9b59cd891a5ece..60f5189821cec2d382dd24044eb4a1a400a70dae 100644
+--- a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
++++ b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+@@ -4597,6 +4597,13 @@ void AudioPolicyManager::onNewAudioModulesAvailable()
+     }
+ }
+ 
++// Direct outputs are opened briefly during device discovery. Respect the
++// offload opt-out before creating a thread and registering async HAL callbacks.
++static bool skipOffloadProbe(const sp<IOProfile>& profile) {
++    return (profile->getFlags() & AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD) != 0 &&
++            property_get_bool("audio.offload.disable", false);
++}
++
+ void AudioPolicyManager::onNewAudioModulesAvailableInt(DeviceVector *newDevices)
+ {
+     for (const auto& hwModule : mHwModulesAll) {
+@@ -4609,11 +4616,10 @@ void AudioPolicyManager::onNewAudioModulesAvailableInt(DeviceVector *newDevices)
+             continue;
+         }
+         mHwModules.push_back(hwModule);
+-        // open all output streams needed to access attached devices
+-        // except for direct output streams that are only opened when they are actually
+-        // required by an app.
+-        // This also validates mAvailableOutputDevices list
+         for (const auto& outProfile : hwModule->getOutputProfiles()) {
++            if (skipOffloadProbe(outProfile)) {
++                continue;
++            }
+             if (!outProfile->canOpenNewIo()) {
+                 ALOGE("Invalid Output profile max open count %u for profile %s",
+                       outProfile->maxOpenCount, outProfile->getTagName().c_str());
+@@ -4781,7 +4787,7 @@ status_t AudioPolicyManager::checkOutputsForDevice(const sp<DeviceDescriptor>& d
+         for (const auto& hwModule : mHwModules) {
+             for (size_t j = 0; j < hwModule->getOutputProfiles().size(); j++) {
+                 sp<IOProfile> profile = hwModule->getOutputProfiles()[j];
+-                if (profile->supportsDevice(device)) {
++                if (profile->supportsDevice(device) && !skipOffloadProbe(profile)) {
+                     profiles.add(profile);
+                     ALOGV("checkOutputsForDevice(): adding profile %zu from module %s",
+                           j, hwModule->getName());
+diff --git a/services/audiopolicy/tests/AudioPolicyTestClient.h b/services/audiopolicy/tests/AudioPolicyTestClient.h
+index c628e70d90f3052f74f39f9851721114f478db7f..d65ff98b6b9b51092a815e04bb11433384bad32e 100644
+--- a/services/audiopolicy/tests/AudioPolicyTestClient.h
++++ b/services/audiopolicy/tests/AudioPolicyTestClient.h
+@@ -87,6 +87,7 @@ public:
+                             audio_session_t sessionId __unused,
+                             bool suspended __unused) {}
+     void setSoundTriggerCaptureState(bool active __unused) override {};
++    void onOutputSessionEffectsUpdate(sp<AudioSessionInfo>& /*streamInfo*/, bool /*added*/) override {}
+ };
+ 
+ } // namespace android
+diff --git a/services/audiopolicy/tests/audiopolicymanager_tests.cpp b/services/audiopolicy/tests/audiopolicymanager_tests.cpp
+index a0074bc0bbab5dd7c3a5c24adb1b75e7a4a0e801..f178413f3dfdd90655671544503072e805e60cc0 100644
+--- a/services/audiopolicy/tests/audiopolicymanager_tests.cpp
++++ b/services/audiopolicy/tests/audiopolicymanager_tests.cpp
+@@ -24,6 +24,7 @@
+ #define LOG_TAG "APM_Test"
+ #include <Serializer.h>
+ #include <android-base/file.h>
++#include <android-base/properties.h>
+ #include <media/AudioPolicy.h>
+ #include <media/PatchBuilder.h>
+ #include <media/RecordingActivityTracker.h>
+@@ -56,6 +57,34 @@ TEST(AudioPolicyManagerTestInit, ClientFailure) {
+     ASSERT_EQ(NO_INIT, manager.initCheck());
+ }
+ 
++TEST(AudioPolicyManagerTestInit, OffloadProbeRespectsProperty) {
++    struct ProbeClient : AudioPolicyManagerTestClient {
++        status_t openOutput(audio_module_handle_t module, audio_io_handle_t* output,
++                            audio_config_t* config, const sp<DeviceDescriptorBase>& device,
++                            uint32_t* latencyMs, audio_output_flags_t flags) override {
++            if (flags & AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD) ++offloadOpens;
++            if (flags & AUDIO_OUTPUT_FLAG_PRIMARY) ++primaryOpens;
++            return AudioPolicyManagerTestClient::openOutput(
++                    module, output, config, device, latencyMs, flags);
++        }
++        unsigned offloadOpens = 0;
++        unsigned primaryOpens = 0;
++    } client;
++    AudioPolicyTestManager manager(&client);
++    auto& config = manager.getConfig();
++    config.setDefault();
++    sp<OutputProfile> profile = new OutputProfile("compressed_offload");
++    profile->addAudioProfile(new AudioProfile(AUDIO_FORMAT_MP3, AUDIO_CHANNEL_OUT_MONO, 8000));
++    profile->addSupportedDevice(config.getDefaultOutputDevice());
++    profile->setFlags(AUDIO_OUTPUT_FLAG_DIRECT | AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD |
++                      AUDIO_OUTPUT_FLAG_NON_BLOCKING);
++    ASSERT_EQ(NO_ERROR, config.getHwModules().getModuleFromName(AUDIO_HARDWARE_MODULE_ID_PRIMARY)->
++            addOutputProfile(profile));
++    ASSERT_EQ(NO_ERROR, manager.initialize());
++    EXPECT_EQ(1u, client.primaryOpens);
++    EXPECT_EQ(android::base::GetBoolProperty("audio.offload.disable", false) ? 0u : 1u,
++              client.offloadOpens);
++}
+ 
+ class PatchCountCheck {
+   public:
+diff --git a/drm/mediadrm/plugins/clearkey/hidl/android.hardware.drm@1.3-service.sh02j.rc b/drm/mediadrm/plugins/clearkey/hidl/android.hardware.drm@1.3-service.sh02j.rc
+new file mode 100644
+index 0000000000000000000000000000000000000000..07eaf90682f8021d9d9bf34659699c3071cfaae0
+--- /dev/null
++++ b/drm/mediadrm/plugins/clearkey/hidl/android.hardware.drm@1.3-service.sh02j.rc
+@@ -0,0 +1,10 @@
++service vendor.drm-sh02j-hal /vendor/bin/hw/android.hardware.drm@1.3-service.sh02j
++    interface android.hardware.drm@1.0::ICryptoFactory default
++    interface android.hardware.drm@1.0::IDrmFactory default
++    interface android.hardware.drm@1.0::ICryptoFactory widevine
++    interface android.hardware.drm@1.0::IDrmFactory widevine
++    class hal
++    user media
++    group media mediadrm
++    ioprio rt 4
++    writepid /dev/cpuset/foreground/tasks
+diff --git a/drm/mediadrm/plugins/clearkey/hidl/serviceSh02j.cpp b/drm/mediadrm/plugins/clearkey/hidl/serviceSh02j.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..39e61c8535ccf388de287c93c9bc04c898da02f2
+--- /dev/null
++++ b/drm/mediadrm/plugins/clearkey/hidl/serviceSh02j.cpp
+@@ -0,0 +1,26 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#include <CryptoFactory.h>
++#include <DrmFactory.h>
++
++#include <android-base/logging.h>
++#include <hidl/HidlTransportSupport.h>
++
++using android::hardware::configureRpcThreadpool;
++using android::hardware::joinRpcThreadpool;
++using android::hardware::drm::V1_3::ICryptoFactory;
++using android::hardware::drm::V1_3::IDrmFactory;
++using android::hardware::drm::V1_3::clearkey::CryptoFactory;
++using android::hardware::drm::V1_3::clearkey::DrmFactory;
++
++int main() {
++    android::sp<IDrmFactory> drmFactory = new DrmFactory;
++    android::sp<ICryptoFactory> cryptoFactory = new CryptoFactory;
++
++    configureRpcThreadpool(8, true);
++    CHECK_EQ(drmFactory->registerAsService("default"), android::NO_ERROR);
++    CHECK_EQ(cryptoFactory->registerAsService("default"), android::NO_ERROR);
++    CHECK_EQ(drmFactory->registerAsService("widevine"), android::NO_ERROR);
++    CHECK_EQ(cryptoFactory->registerAsService("widevine"), android::NO_ERROR);
++    joinRpcThreadpool();
++}

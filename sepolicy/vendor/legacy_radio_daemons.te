@@ -1,0 +1,32 @@
+# Use the daemon domains paired with the SH-02J vendor file contexts.
+type rmt_storage, domain;
+type rmt_storage_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(rmt_storage)
+
+type per_mgr, domain;
+type per_mgr_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(per_mgr)
+
+# irsc_util must run before WCNSS and QCRIL can use IPC Router.
+type irsc_util, domain;
+type irsc_util_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(irsc_util)
+
+# The proxy shares per_mgr with the service. Callbacks also travel over
+# vndbinder and never transfer file descriptors to the radio or GNSS HAL.
+type sh02j_peripheral_vndservice, vndservice_manager_type;
+vndbinder_use(per_mgr)
+add_service(per_mgr, sh02j_peripheral_vndservice)
+allow per_mgr self:binder { call transfer };
+vndbinder_use(rild)
+vndbinder_use(hal_gnss_default)
+allow { rild hal_gnss_default } sh02j_peripheral_vndservice:service_manager find;
+allow { rild hal_gnss_default } per_mgr:binder { call transfer };
+allow per_mgr { rild hal_gnss_default }:binder { call transfer };
+
+allow per_mgr ssr_device:chr_file r_file_perms;
+r_dir_file(per_mgr, sysfs_ssr)
+vendor_internal_prop(vendor_sh02j_peripheral_prop)
+set_prop(per_mgr, vendor_sh02j_peripheral_prop)
+get_prop(rild, vendor_sh02j_peripheral_prop)
+get_prop(hal_gnss_default, vendor_sh02j_peripheral_prop)

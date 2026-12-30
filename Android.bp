@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "android.hardware.lights-service.sh02j",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["light/android.hardware.lights-service.sh02j.rc"],
+    srcs: ["light/Lights.cpp"],
+    shared_libs: [
+        "android.hardware.light-ndk_platform",
+        "libbase", "libbinder_ndk",
+    ],
+}
+
+cc_binary {
+    name: "android.hardware.vibrator-service.sh02j",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["vibrator/android.hardware.vibrator-service.sh02j.rc"],
+    srcs: ["vibrator/Vibrator.cpp"],
+    overrides: ["vibrator.default"],
+    shared_libs: [
+        "android.hardware.vibrator-ndk_platform",
+        "libbase", "libbinder_ndk",
+    ],
+}
+
+cc_binary {
+    name: "android.hardware.power-service.sh02j",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["power/android.hardware.power-service.sh02j.rc"],
+    srcs: ["power/Power.cpp"],
+    overrides: ["power.default"],
+    static_libs: ["//hardware/google/pixel:libperfmgr", "libjsoncpp"],
+    shared_libs: [
+        "android.hardware.power-ndk_platform",
+        "libbase", "libbinder_ndk", "libcutils", "libutils",
+    ],
+}
+
+sh_binary {
+    name: "sh02j-felica-init",
+    src: "rootdir/etc/init/sh02j-felica-init.sh",
+}

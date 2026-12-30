@@ -1,0 +1,31 @@
+r_dir_file(hal_health_default, sysfs_battery_supply)
+# CAF selects the MSM8937 table from soc0/soc_id before polling any zones.
+allow hal_thermal_default { sh02j_soc_id proc_stat }:file r_file_perms;
+r_dir_file(hal_thermal_default, sysfs_thermal)
+r_dir_file(hal_light_default, sysfs_leds)
+allow hal_light_default sysfs_leds:file w_file_perms;
+allow hal_light_default sysfs_graphics:dir search;
+allow hal_vibrator_default sysfs_vibrator:file rw_file_perms;
+allow hal_power_default sysfs_devices_system_cpu:file rw_file_perms;
+
+allow vendor_init { sysfs_lpm sysfs_cpubw sysfs_thermal sysfs_devices_system_cpu proc_sched }:file w_file_perms;
+allow vendor_init sh02j_camera_sysfs:file setattr;
+allow vendor_init { sysfs_lpm sysfs_cpubw sysfs_thermal sysfs_graphics }:dir search;
+
+# init.target.rc starts thermal-engine explicitly on the charger trigger.
+allow thermal-engine thermal_device:chr_file rw_file_perms;
+allow thermal-engine thermal_socket:sock_file rw_file_perms;
+allow thermal-engine self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+allow thermal-engine sh02j_camera_sysfs:file r_file_perms;
+r_dir_file(thermal-engine, { sysfs_thermal sysfs_battery_supply sysfs_leds sysfs_graphics sysfs_kgsl })
+allow thermal-engine { sysfs_thermal sysfs_battery_supply sysfs_devices_system_cpu sysfs_kgsl }:file w_file_perms;
+r_dir_file(sharp_thermal, { sysfs_thermal sysfs_battery_supply })
+allow msm_irqbalance { proc_interrupts proc_stat }:file r_file_perms;
+r_dir_file(msm_irqbalance, proc_irq)
+allow msm_irqbalance { proc_irq sysfs_devices_system_cpu }:file w_file_perms;
+allow { hal_light_default thermal-engine } sh02j_backlight:file rw_file_perms;
+allow thermal-engine { sh02j_soc_id sh02j_boot_mode }:file r_file_perms;
+allow thermal-engine sh02j_usb_host_running:file r_file_perms;
+allow thermal-engine sysfs:dir { open read };
+allow vendor_init sh02j_swappiness:file w_file_perms;
+allow init sh02j_backlight:file setattr;

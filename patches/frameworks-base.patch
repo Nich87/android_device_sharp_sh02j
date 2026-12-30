@@ -1,0 +1,208 @@
+diff --git a/core/java/android/nfc/NfcAdapter.java b/core/java/android/nfc/NfcAdapter.java
+index dc4ce039bf77e1977158c8aa9889fbd07a04868d..9d6341b9d7f0f0fcf734c823c3a78b38a9a0b6eb 100644
+--- a/core/java/android/nfc/NfcAdapter.java
++++ b/core/java/android/nfc/NfcAdapter.java
+@@ -40,6 +40,7 @@ import android.os.Handler;
+ import android.os.IBinder;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.SystemProperties;
+ import android.util.Log;
+ 
+ import java.io.IOException;
+@@ -63,6 +64,7 @@ import java.util.List;
+  */
+ public final class NfcAdapter {
+     static final String TAG = "NFC";
++    private static final String PROPERTY_LEGACY_ADAPTER = "ro.nfc.legacy_adapter";
+ 
+     /**
+      * Intent to start an activity when a tag with NDEF payload is discovered.
+@@ -1764,6 +1766,9 @@ public final class NfcAdapter {
+         if (!sHasNfcFeature) {
+             throw new UnsupportedOperationException();
+         }
++        if (SystemProperties.getBoolean(PROPERTY_LEGACY_ADAPTER, false)) {
++            return false;
++        }
+         try {
+             return sService.setNfcSecure(enable);
+         } catch (RemoteException e) {
+@@ -1782,6 +1787,9 @@ public final class NfcAdapter {
+         if (!sHasNfcFeature) {
+             throw new UnsupportedOperationException();
+         }
++        if (SystemProperties.getBoolean(PROPERTY_LEGACY_ADAPTER, false)) {
++            return false;
++        }
+         try {
+             return sService.deviceSupportsNfcSecure();
+         } catch (RemoteException e) {
+@@ -1802,6 +1810,9 @@ public final class NfcAdapter {
+         if (!sHasNfcFeature) {
+             throw new UnsupportedOperationException();
+         }
++        if (SystemProperties.getBoolean(PROPERTY_LEGACY_ADAPTER, false)) {
++            return false;
++        }
+         try {
+             return sService.isNfcSecureEnabled();
+         } catch (RemoteException e) {
+diff --git a/media/jni/android_media_MediaCodecList.cpp b/media/jni/android_media_MediaCodecList.cpp
+index 307d80dc15c02975389c45b87a3428939327af4f..f2b9052896d24bc0de0daf6f702d4ecc96af8a76 100644
+--- a/media/jni/android_media_MediaCodecList.cpp
++++ b/media/jni/android_media_MediaCodecList.cpp
+@@ -105,6 +105,7 @@ static const JavaMediaCodecListWrapper *getCodecList(JNIEnv *env) {
+             // This should never happen unless something is really wrong
+             jniThrowException(
+                         env, "java/lang/RuntimeException", "cannot get MediaCodecList");
++            return nullptr;
+         }
+ 
+         sListWrapper.reset(new JavaMediaCodecListWrapper(mcl));
+@@ -393,4 +394,3 @@ int register_android_media_MediaCodecList(JNIEnv *env) {
+     return AndroidRuntime::registerNativeMethods(env,
+                 "android/media/MediaCodecList", gMethods, NELEM(gMethods));
+ }
+-
+diff --git a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+index 6dbc0a27515491e644e0bdbfad3a98e8bcb86d7a..8bf37fb54c3c49202b7f23b0f159bcaa6c499061 100644
+--- a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
++++ b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+@@ -6508,7 +6508,13 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
+                 } catch (RemoteException e) {
+                 }
+ 
+-                if (!Build.isBuildConsistent()) {
++                // SH-02J launched before Treble.  Its Android 11 port enables
++                // Treble linker namespaces solely to isolate the Oreo vendor
++                // blobs, so VINTF verification is expected to fail while the
++                // legacy vendor stack remains in use.  Keep verification and
++                // logging, but do not cover SetupWizard with the generic
++                // manufacturer-error dialog on this device.
++                if (!Build.isBuildConsistent() && !"sh02j".equals(Build.DEVICE)) {
+                     Slog.e(TAG, "Build fingerprint is not consistent, warning user");
+                     mUiHandler.post(() -> {
+                         if (mShowDialogs) {
+diff --git a/core/java/jp/co/sharp/android/felicalockcontrol/FeliCaRwsControl.java b/core/java/jp/co/sharp/android/felicalockcontrol/FeliCaRwsControl.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1df0a48adda613c2c610d659da90e5f1e4c77290
+--- /dev/null
++++ b/core/java/jp/co/sharp/android/felicalockcontrol/FeliCaRwsControl.java
+@@ -0,0 +1,65 @@
++/*
++ * Copyright 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package jp.co.sharp.android.felicalockcontrol;
++
++import android.content.Context;
++import android.content.Intent;
++import android.os.SystemProperties;
++import android.provider.Settings;
++
++import java.io.BufferedReader;
++import java.io.FileReader;
++import java.io.IOException;
++
++/** Compatibility entry points used by the SH-02J FeliCa components. @hide */
++public final class FeliCaRwsControl {
++    private static final String USB_TYPE = "/sys/devices/soc/78db000.usb/usb_cable_type";
++    private static final String ACTION =
++            "jp.co.sharp.android.felicarwscontroler.ACTION_RWS_STATE_CHANGED";
++    private static volatile boolean sHeadsetConnected;
++
++    private FeliCaRwsControl() {}
++
++    public static void setHeadSetState(int state) {
++        sHeadsetConnected = state == 1;
++    }
++
++    public static void Control_rws(Context context, int network) {
++        boolean airplane = Settings.Global.getInt(context.getContentResolver(),
++                Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
++        boolean accessory = network == 0 && (sHeadsetConnected || usbConnected());
++        int state = airplane || accessory ? 1 : 0;
++
++        if (context.getPackageManager().hasSystemFeature("jp.co.sharp.android.nfc.faver3")) {
++            SystemProperties.set("nfc.fccenpon.clf_rws", Integer.toString(state));
++        }
++        if (SystemProperties.getInt("sys.boot_completed", 0) == 1) {
++            context.sendBroadcast(new Intent(ACTION)
++                    .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT)
++                    .putExtra("state", state));
++        }
++    }
++
++    private static boolean usbConnected() {
++        try (BufferedReader reader = new BufferedReader(new FileReader(USB_TYPE))) {
++            String type = reader.readLine();
++            return type != null && !"none".equals(type.trim());
++        } catch (IOException unavailable) {
++            return false;
++        }
++    }
++}
+diff --git a/core/java/jp/co/sharp/android/felicalockcontrol/IFeliCaLockService.aidl b/core/java/jp/co/sharp/android/felicalockcontrol/IFeliCaLockService.aidl
+new file mode 100644
+index 0000000000000000000000000000000000000000..f905b435a2e69567ca88db26cf545567166a6f48
+--- /dev/null
++++ b/core/java/jp/co/sharp/android/felicalockcontrol/IFeliCaLockService.aidl
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: Apache-2.0
++// Compatibility declaration for the SH-02J stock FeliCa lock Binder service.
++// Method order and spelling are part of the on-device transaction ABI.
++
++package jp.co.sharp.android.felicalockcontrol;
++
++import android.nfc.INfcUnlockHandler;
++
++/** @hide */
++interface IFeliCaLockService {
++    int getNFCLockStatus();
++    int getFeliCaLockStatus();
++    int getFeliCaLockStatusForNfcService();
++    int getUimLockStatus();
++    boolean setFeliCaLock(int mode, String password);
++    boolean setFeliCaRemoteLock(int mode);
++    boolean setFeliCaMDMLock(int mode);
++    boolean setFeliCaPSIMLock(int mode);
++    void SimAccept();
++    boolean FeliCaInit();
++    boolean FeliCaForceReset();
++    String getLockedPhonNumber();
++    int getRemoteState();
++    boolean LockNumMatching(String number);
++    boolean lockNumChange(String oldNumber, String newNumber);
++    boolean lockNumInitMatching(String number);
++    boolean lockNumInit(String number, String password);
++    int getlockNumInitFailCounter();
++    boolean isLockNumer();
++    int userLockable(int type, int mode);
++    int remoteLockable(int type, int mode);
++    boolean writeLockPasswordFile(String password);
++    String getLockPasswordFile();
++    boolean isLockPasswordFile();
++    boolean isUiccExist();
++    boolean setNfcTypeSetting(int type);
++    int getNfcTypeSetting();
++    int getClfLockstatus();
++    void addNfcUnlockHandler(INfcUnlockHandler handler, in int[] techList);
++    void removeNfcUnlockHandler(INfcUnlockHandler handler);
++    INfcUnlockHandler getNfcUnlockHandlers(int index);
++    int[] getNfcUnlockTechList(int index);
++    int getNfcUnlockHandlersSize();
++    String getLine1NumberForFelicaService();
++}

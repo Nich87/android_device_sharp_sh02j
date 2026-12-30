@@ -1,0 +1,1 @@
+# Keep this legacy mount point in the boot ramdisk before init remounts rootfs read-only.

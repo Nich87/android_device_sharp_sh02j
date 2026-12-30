@@ -1,0 +1,30 @@
+# SHARP_EXTEND [FingerprintMid] Start
+on post-fs-data
+    # Platform init migrates the core data stores in init.sh02j.system.rc.
+    mkdir /dev/validity 0775 system system
+
+on property:init.svc.vfmService=stopped && property:sys.boot_completed=1
+    restart vfmService
+    restart fps_hal
+
+on property:init.svc.fps_hal=stopped && property:sys.boot_completed=1
+    restart vfmService
+    restart fps_hal
+
+service vfmService /vendor/bin/vfmService
+    class late_start
+    user system
+    group system input uhid drmrpc
+    oneshot
+# SHARP_EXTEND [FingerprintMid] End
+
+service fps_hal /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service
+    # "class hal" causes a race condition on some devices due to files created
+    # in /data. As a workaround, postpone startup until later in boot once
+    # /data is mounted.
+    class late_start
+    user system
+    group system input
+# SHARP_EXTEND [FingerprintMid] Start
+    oneshot
+# SHARP_EXTEND [FingerprintMid] End

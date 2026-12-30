@@ -1,0 +1,13 @@
+bionic bionic.patch
+frameworks/av frameworks-av.patch
+frameworks/base frameworks-base.patch
+hardware/interfaces hardware-interfaces.patch
+hardware/qcom-caf/msm8996/audio hardware-qcom-caf-msm8996-audio.patch
+hardware/qcom-caf/msm8996/display hardware-qcom-caf-msm8996-display.patch
+hardware/qcom-caf/thermal hardware-qcom-caf-thermal.patch
+lineage-sdk lineage-sdk.patch
+packages/apps/Settings packages-apps-Settings.patch
+packages/apps/SetupWizard packages-apps-SetupWizard.patch
+packages/modules/NetworkStack packages-modules-NetworkStack.patch
+system/core system-core.patch
+system/apex optional/system-apex.patch

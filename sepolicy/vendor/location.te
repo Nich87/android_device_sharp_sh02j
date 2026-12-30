@@ -1,0 +1,15 @@
+allow { hal_gnss_default loc_launcher mlid lowi_server xtra_daemon } location_vendor_data_file:dir create_dir_perms;
+allow { hal_gnss_default loc_launcher mlid lowi_server xtra_daemon } location_vendor_data_file:file create_file_perms;
+allow { hal_gnss_default loc_launcher mlid lowi_server xtra_daemon } location_vendor_data_file:sock_file create_file_perms;
+allow { hal_gnss_default mlid lowi_server xtra_daemon } loc_launcher:unix_stream_socket connectto;
+net_domain(lowi_server)
+net_domain(xtra_daemon)
+allow lowi_server self:{ netlink_generic_socket netlink_socket } create_socket_perms_no_ioctl;
+allow lowi_server self:udp_socket ioctl;
+allowxperm lowi_server self:udp_socket ioctl { 0x8927 0x8be5 };
+allow loc_launcher self:global_capability_class_set { setuid setgid };
+allow { lowi_server xtra_daemon } loc_launcher:fd use;
+allow { lowi_server xtra_daemon } loc_launcher:unix_stream_socket { read write };
+allow lowi_server self:global_capability_class_set net_admin;
+r_dir_file(lowi_server, sysfs_ssr)
+allow xtra_daemon sh02j_soc_id:file r_file_perms;

@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_defaults {
+    name: "sh02j_peripheral_defaults",
+    vendor: true,
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    local_include_dirs: ["include"],
+    shared_libs: ["libbase", "libbinder", "libcutils", "liblog", "libutils"],
+}
+
+cc_library_shared {
+    name: "libperipheral_client",
+    defaults: ["sh02j_peripheral_defaults"],
+    srcs: ["Client.cpp", "Discovery.cpp"],
+    export_include_dirs: ["include"],
+    version_script: "client.map",
+}
+
+cc_binary {
+    name: "pm-service",
+    defaults: ["sh02j_peripheral_defaults"],
+    srcs: ["Service.cpp", "Subsystem.cpp", "Discovery.cpp"],
+}
+
+cc_binary {
+    name: "pm-proxy",
+    vendor: true,
+    srcs: ["Proxy.cpp"],
+    shared_libs: ["liblog", "libperipheral_client"],
+}

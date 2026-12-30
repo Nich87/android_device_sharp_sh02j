@@ -1,0 +1,190 @@
+# Keep each entry point isolated, including disabled diagnostic services.
+type vfmService, domain;
+type vfmService_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(vfmService)
+
+type thermal-engine, domain;
+type thermal-engine_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(thermal-engine)
+
+type msm_irqbalance, domain;
+type msm_irqbalance_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(msm_irqbalance)
+
+type adsprpcd, domain;
+type adsprpcd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(adsprpcd)
+
+type time_daemon, domain;
+type time_daemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(time_daemon)
+
+type tftp_server, domain;
+type tftp_server_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(tftp_server)
+
+type netmgrd, domain;
+type netmgrd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(netmgrd)
+
+type ipacm_diag, domain;
+type ipacm_diag_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ipacm_diag)
+
+type cnd, domain;
+type cnd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(cnd)
+
+type imsqmidaemon, domain;
+type imsqmidaemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(imsqmidaemon)
+
+type imsdatadaemon, domain;
+type imsdatadaemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(imsdatadaemon)
+
+type dpmQmiMgr, domain;
+type dpmQmiMgr_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(dpmQmiMgr)
+
+type atfwd, domain;
+type atfwd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(atfwd)
+
+type loc_launcher, domain;
+type loc_launcher_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(loc_launcher)
+
+type mlid, domain;
+type mlid_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mlid)
+
+type cnss_daemon, domain;
+type cnss_daemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(cnss_daemon)
+
+type mm_pp_dpps, domain;
+type mm_pp_dpps_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mm_pp_dpps)
+
+type shdisplayextentionmanager, domain;
+type shdisplayextentionmanager_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(shdisplayextentionmanager)
+
+type ims_rtp_daemon, domain;
+type ims_rtp_daemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ims_rtp_daemon)
+
+type imsrcsd, domain;
+type imsrcsd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(imsrcsd)
+
+type wifidisplayhalservice, domain;
+type wifidisplayhalservice_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(wifidisplayhalservice)
+
+type gamed, domain;
+type gamed_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(gamed)
+
+type ssr_setup, domain;
+type ssr_setup_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ssr_setup)
+
+type subsystem_ramdump, domain;
+type subsystem_ramdump_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(subsystem_ramdump)
+
+type hbtp_daemon, domain;
+type hbtp_daemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hbtp_daemon)
+
+type ftmdaemon, domain;
+type ftmdaemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ftmdaemon)
+
+type port_bridge, domain;
+type port_bridge_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(port_bridge)
+
+type qti, domain;
+type qti_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qti)
+
+type fstman, domain;
+type fstman_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(fstman)
+
+type cnss_diag, domain;
+type cnss_diag_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(cnss_diag)
+
+type ssr_diag, domain;
+type ssr_diag_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ssr_diag)
+
+type lkcore, domain;
+type lkcore_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(lkcore)
+
+type display_color, domain;
+type display_color_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(display_color)
+hwbinder_use(display_color)
+
+type qti_iop, domain;
+type qti_iop_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qti_iop)
+hwbinder_use(qti_iop)
+
+type qti_perf, domain;
+type qti_perf_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qti_perf)
+hwbinder_use(qti_perf)
+
+type qdutils_disp, domain;
+type qdutils_disp_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qdutils_disp)
+hwbinder_use(qdutils_disp)
+
+type qteeconnector, domain;
+type qteeconnector_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qteeconnector)
+hwbinder_use(qteeconnector)
+
+type tui_comm, domain;
+type tui_comm_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(tui_comm)
+hwbinder_use(tui_comm)
+
+type sharp_appnotifier, domain;
+type sharp_appnotifier_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(sharp_appnotifier)
+hwbinder_use(sharp_appnotifier)
+
+type sharp_display, domain;
+type sharp_display_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(sharp_display)
+hwbinder_use(sharp_display)
+
+type sharp_thermal, domain;
+type sharp_thermal_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(sharp_thermal)
+hwbinder_use(sharp_thermal)
+
+type wcnss_service, domain;
+type wcnss_service_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(wcnss_service)
+
+type qti_init_shell, domain;
+type qti_init_shell_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qti_init_shell)
+
+type lowi_server, domain;
+type lowi_server_exec, exec_type, vendor_file_type, file_type;
+domain_auto_trans(loc_launcher, lowi_server_exec, lowi_server)
+
+type xtra_daemon, domain;
+type xtra_daemon_exec, exec_type, vendor_file_type, file_type;
+domain_auto_trans(loc_launcher, xtra_daemon_exec, xtra_daemon)
+

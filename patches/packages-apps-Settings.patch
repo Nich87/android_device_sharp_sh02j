@@ -1,0 +1,53 @@
+diff --git a/src/com/android/settings/connecteddevice/ConnectedDeviceGroupController.java b/src/com/android/settings/connecteddevice/ConnectedDeviceGroupController.java
+index 957737a118f1afe8dda27f007825b73c200ea368..17626375034bfd11da720c121f8c25629ff54385 100644
+--- a/src/com/android/settings/connecteddevice/ConnectedDeviceGroupController.java
++++ b/src/com/android/settings/connecteddevice/ConnectedDeviceGroupController.java
+@@ -17,6 +17,7 @@ package com.android.settings.connecteddevice;
+ 
+ import android.content.Context;
+ import android.content.pm.PackageManager;
++import android.hardware.usb.UsbManager;
+ 
+ import androidx.annotation.VisibleForTesting;
+ import androidx.preference.Preference;
+@@ -59,13 +60,17 @@ public class ConnectedDeviceGroupController extends BasePreferenceController
+     @Override
+     public void onStart() {
+         mBluetoothDeviceUpdater.registerCallback();
+-        mConnectedUsbDeviceUpdater.registerCallback();
++        if (mConnectedUsbDeviceUpdater != null) {
++            mConnectedUsbDeviceUpdater.registerCallback();
++        }
+         mConnectedDockUpdater.registerCallback();
+     }
+ 
+     @Override
+     public void onStop() {
+-        mConnectedUsbDeviceUpdater.unregisterCallback();
++        if (mConnectedUsbDeviceUpdater != null) {
++            mConnectedUsbDeviceUpdater.unregisterCallback();
++        }
+         mBluetoothDeviceUpdater.unregisterCallback();
+         mConnectedDockUpdater.unregisterCallback();
+     }
+@@ -81,7 +86,9 @@ public class ConnectedDeviceGroupController extends BasePreferenceController
+             final Context context = screen.getContext();
+             mBluetoothDeviceUpdater.setPrefContext(context);
+             mBluetoothDeviceUpdater.forceUpdate();
+-            mConnectedUsbDeviceUpdater.initUsbPreference(context);
++            if (mConnectedUsbDeviceUpdater != null) {
++                mConnectedUsbDeviceUpdater.initUsbPreference(context);
++            }
+             mConnectedDockUpdater.setPreferenceContext(context);
+             mConnectedDockUpdater.forceUpdate();
+         }
+@@ -136,7 +143,8 @@ public class ConnectedDeviceGroupController extends BasePreferenceController
+         final DockUpdater connectedDockUpdater =
+                 dockUpdaterFeatureProvider.getConnectedDockUpdater(context, this);
+         init(new ConnectedBluetoothDeviceUpdater(context, fragment, this),
+-                new ConnectedUsbDeviceUpdater(context, fragment, this),
++                context.getSystemService(UsbManager.class) == null ? null
++                        : new ConnectedUsbDeviceUpdater(context, fragment, this),
+                 connectedDockUpdater);
+     }
+ }

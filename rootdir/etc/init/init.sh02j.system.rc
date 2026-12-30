@@ -1,0 +1,107 @@
+# The stock USB HAL selects configfs when it sees the UDC, but this device's
+# shipping userspace uses the legacy android_usb gadget.  Switch back to the
+# legacy path and retrigger the current composition after the HAL probes it.
+on property:sys.usb.configfs=1
+    stop usb-hal-1-0
+    setprop sys.usb.config none
+    setprop sys.usb.configfs 0
+    setprop sys.usb.config ${persist.sys.usb.config}
+
+# The Oreo USB HAL disables android0 after the legacy property actions have
+# configured it.  Keep that incompatible HAL stopped, then apply the known
+# stock ADB-only composition after framework startup.
+on boot
+    stop usb-hal-1-0
+    write /sys/class/android_usb/android0/unlocked 1
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+
+# These ext4 volumes can still carry old rootfs labels. Relabel in platform
+# init after mount_all, including the NFC-owned subtree on /durable.
+on post-fs
+    restorecon_recursive /persist
+    restorecon_recursive /durable
+    mkdir /persist/data 0700 system system
+    mkdir /persist/bms 0700 root system
+    chmod 0770 /diagapp
+    chmod 0770 /dmac
+    mkdir /durable/shpwr 0700 root root
+    chmod 0711 /durable
+    mkdir /durable/tmp 0700 radio radio
+    mkdir /tombstones/lost+found 0770 root root
+    mkdir /durable/lost+found 0770 root root
+    mkdir /dmac/lost+found 0770 root root
+    mkdir /diagapp/lost+found 0770 root root
+    mkdir /tombstones/modem 0771 system system
+    mkdir /tombstones/lpass 0771 system system
+    mkdir /tombstones/wcnss 0771 system system
+    mkdir /tombstones/dsps 0771 system system
+
+# The legacy stores below are on the platform side of the Treble data split.
+on post-fs-data
+    mkdir /data/dpm 0771 system system
+    mkdir /data/dpm/nsrm 0771 system system
+    mkdir /data/connectivity 0771 system system
+    restorecon_recursive /data/connectivity
+    mkdir /data/misc/camera 0770 camera camera
+    # Migrate existing root-owned templates without truncating them. On a
+    # fresh install vfmService creates its own files as system.
+    mkdir /data/validity 0775 system system
+    restorecon_recursive /data/validity
+    chown system system /data/validity/ValidityPersistentData
+    chown system system /data/validity/template.db
+    mkdir /data/system/users/0/fpdata 0700 system system
+    restorecon_recursive /data/system/users/0/fpdata
+    chown system system /data/system/users/0/fpdata/fptemplate.db
+    mkdir /data/misc/wifi 0770 wifi wifi
+    mkdir /data/misc/wifi/hostapd 0770 wifi wifi
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    mkdir /data/misc/wifi/wpa_supplicant 0770 wifi wifi
+    restorecon /data/misc/wifi/WCNSS_qcom_cfg.ini
+    mkdir /data/nfc 0770 nfc nfc
+    mkdir /data/nfc/param 0770 nfc nfc
+    mkdir /data/system/nfc 0770 root nfc
+    mkdir /data/misc/osaifu 0775 1027 4003
+    mkdir /durable/felica 0770 root 4003
+    restorecon_recursive /data/misc/osaifu
+    restorecon_recursive /durable/felica
+    chown system system /dev/vfsspi
+    chmod 0660 /dev/vfsspi
+
+on property:sys.boot_completed=1
+    stop usb-hal-1-0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/unlocked 1
+    write /sys/class/android_usb/android0/idVendor 04DD
+    write /sys/class/android_usb/android0/idProduct 9BED
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions adb
+    start adbd
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.configfs 0
+    setprop sys.usb.state adb
+    setprop sys.sh02j.usb_legacy_ready 1
+    start sh02j-felica-init
+
+# Calibrate WLAN before the Wi-Fi HAL loads the module.
+service wcnss-service-sh02j /vendor/bin/wcnss_service
+    class main
+    user system
+    group system wifi radio
+    oneshot
+
+# The stock vendor service has no interface stanza, so hwservicemanager
+# cannot start it when the Bluetooth framework requests the HCI HAL.
+service sh02j-bluetooth-hal /vendor/bin/hw/android.hardware.bluetooth@1.0-service-qti
+    class hal
+    interface android.hardware.bluetooth@1.0::IBluetoothHci default
+    user bluetooth
+    group bluetooth system wakelock oem_2901
+    capabilities BLOCK_SUSPEND NET_ADMIN
+
+service sh02j-felica-init /system/bin/sh02j-felica-init
+    class late_start
+    user root
+    group root 4003
+    capabilities CHOWN FOWNER
+    disabled
+    oneshot

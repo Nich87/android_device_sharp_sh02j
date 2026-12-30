@@ -1,0 +1,53 @@
+diff --git a/src/com/android/networkstack/netlink/TcpSocketTracker.java b/src/com/android/networkstack/netlink/TcpSocketTracker.java
+index ef33f13a119fe8068ebc5de3af416619deec1251..24942b1c49af1a9e87d141c4d4d32eea4cb9b0d2 100644
+--- a/src/com/android/networkstack/netlink/TcpSocketTracker.java
++++ b/src/com/android/networkstack/netlink/TcpSocketTracker.java
+@@ -302,7 +302,12 @@ public class TcpSocketTracker {
+                     new RoutingAttribute(bytes.getShort(), bytes.getShort());
+             final short dataLen = rtattr.getDataLength();
+             if (rtattr.rtaType == RoutingAttribute.INET_DIAG_INFO) {
+-                tcpInfo = TcpInfo.parse(bytes, dataLen);
++                if (dataLen >= TcpInfo.SEGS_IN_OFFSET + Integer.BYTES) {
++                    tcpInfo = TcpInfo.parse(bytes, dataLen);
++                }
++                if (tcpInfo == null) {
++                    skipRemainingAttributesBytesAligned(bytes, dataLen);
++                }
+             } else if (rtattr.rtaType == RoutingAttribute.INET_DIAG_MARK) {
+                 mark = bytes.getInt();
+             } else {
+diff --git a/tests/unit/src/com/android/networkstack/netlink/TcpSocketTrackerTest.java b/tests/unit/src/com/android/networkstack/netlink/TcpSocketTrackerTest.java
+index a884f7e8526098d869ad5d9974896c4dca66db15..6640c35dff9b50499573672c86460054fe846df8 100644
+--- a/tests/unit/src/com/android/networkstack/netlink/TcpSocketTrackerTest.java
++++ b/tests/unit/src/com/android/networkstack/netlink/TcpSocketTrackerTest.java
+@@ -72,6 +72,7 @@ import org.mockito.quality.Strictness;
+ import java.io.FileDescriptor;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
++import java.util.Arrays;
+ 
+ // TODO: Add more tests for missing coverage.
+ @RunWith(AndroidJUnit4.class)
+@@ -273,6 +274,22 @@ public class TcpSocketTrackerTest {
+         assertEquals(parsed.ipFamily, AF_INET);
+     }
+ 
++    @Test
++    public void testParseSockInfoWithShortTcpInfo() {
++        final ByteBuffer buffer = getByteBuffer(Arrays.copyOf(SOCK_DIAG_TCP_INET_BYTES, 228));
++        buffer.putInt(0, 228);
++        buffer.putShort(104, (short) 124);
++        buffer.position(SOCKDIAG_MSG_HEADER_SIZE);
++
++        final TcpSocketTracker tst = new TcpSocketTracker(mDependencies, mNetwork);
++        final TcpSocketTracker.SocketInfo parsed =
++                tst.parseSockInfo(buffer, AF_INET, 228, 100L);
++
++        assertTrue(parsed.tcpInfo == null);
++        assertEquals(789125, parsed.fwmark);
++        assertEquals(228, buffer.position());
++    }
++
+     @Test
+     public void testEnoughBytesRemainForValidNlMsg() {
+         final ByteBuffer buffer = ByteBuffer.allocate(TEST_BUFFER_SIZE);

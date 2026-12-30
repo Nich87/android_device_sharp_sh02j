@@ -1,0 +1,60 @@
+diff --git a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+index 3788669fdb56153056c048ebdf994f6dbc5e84cd..dec24c43848e0608007a324c77a953e228e4e109 100644
+--- a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
++++ b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+@@ -51,6 +51,7 @@ import android.os.UserManager;
+ import android.text.TextUtils;
+ import android.util.Log;
+ import android.view.View;
++import android.view.WindowManager;
+ import android.view.animation.Animation;
+ import android.view.animation.AnimationUtils;
+ import android.widget.Button;
+@@ -111,6 +112,7 @@ public abstract class BaseSetupWizardActivity extends Activity implements Naviga
+             logActivityState("onCreate savedInstanceState=" + savedInstanceState);
+         }
+         super.onCreate(savedInstanceState);
++        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+         registerReceiver(finishReceiver, new IntentFilter(ACTION_SETUP_COMPLETE));
+         mIsPrimaryUser = UserHandle.myUserId() == 0;
+         initLayout();
+diff --git a/src/org/lineageos/setupwizard/util/EnableAccessibilityController.java b/src/org/lineageos/setupwizard/util/EnableAccessibilityController.java
+index f56433df049bfeedacf107e21ce1eda26786529e..bc0ed4524f46297a73900286227999fc8e849e1d 100644
+--- a/src/org/lineageos/setupwizard/util/EnableAccessibilityController.java
++++ b/src/org/lineageos/setupwizard/util/EnableAccessibilityController.java
+@@ -22,9 +22,6 @@ import android.content.ComponentName;
+ import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.pm.ServiceInfo;
+-import android.media.AudioManager;
+-import android.media.Ringtone;
+-import android.media.RingtoneManager;
+ import android.os.Handler;
+ import android.os.Message;
+ import android.os.RemoteException;
+@@ -70,7 +67,6 @@ public class EnableAccessibilityController {
+                 break;
+                 case MESSAGE_ENABLE_ACCESSIBILITY: {
+                     enableAccessibility();
+-                    //mTone.play();
+                     //mTts.speak(mContext.getString(R.string.accessibility_enabled),
+                     //        TextToSpeech.QUEUE_FLUSH, null);
+                 }
+@@ -88,8 +84,6 @@ public class EnableAccessibilityController {
+     private final Context mContext;
+     private final UserManager mUserManager;
+     private final TextToSpeech mTts;
+-    private final Ringtone mTone;
+-
+     private final float mTouchSlop;
+ 
+     private boolean mDestroyed;
+@@ -112,8 +106,6 @@ public class EnableAccessibilityController {
+                 }
+             }
+         });
+-        mTone = RingtoneManager.getRingtone(context, Settings.System.DEFAULT_NOTIFICATION_URI);
+-        mTone.setStreamType(AudioManager.STREAM_MUSIC);
+         mTouchSlop = context.getResources().getDimensionPixelSize(
+                 R.dimen.accessibility_touch_slop);
+     }

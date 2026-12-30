@@ -1,0 +1,157 @@
+diff --git a/base/include/android-base/logging.h b/base/include/android-base/logging.h
+index 26827fb83fcaa534b99bd942897035cc06202773..b45225c133b2b954e7616e329c1fa26b1fc88fdd 100644
+--- a/base/include/android-base/logging.h
++++ b/base/include/android-base/logging.h
+@@ -401,6 +401,8 @@ class LogMessage {
+   // LogId has been deprecated, but this constructor must exist for prebuilts.
+   LogMessage(const char* file, unsigned int line, LogId, LogSeverity severity, const char* tag,
+              int error);
++  // Android 8 vendor prebuilts also use the legacy overload without a tag.
++  LogMessage(const char* file, unsigned int line, LogId, LogSeverity severity, int error);
+   LogMessage(const char* file, unsigned int line, LogSeverity severity, const char* tag, int error);
+ 
+   ~LogMessage();
+diff --git a/base/logging.cpp b/base/logging.cpp
+index 5bd21da664254522676f722bfe321a06ab03ddfa..d46f188d74332174125c8bf3632113d96a63c3ea 100644
+--- a/base/logging.cpp
++++ b/base/logging.cpp
+@@ -475,6 +475,10 @@ LogMessage::LogMessage(const char* file, unsigned int line, LogId, LogSeverity s
+                        const char* tag, int error)
+     : LogMessage(file, line, severity, tag, error) {}
+ 
++LogMessage::LogMessage(const char* file, unsigned int line, LogId, LogSeverity severity,
++                       int error)
++    : LogMessage(file, line, severity, nullptr, error) {}
++
+ LogMessage::LogMessage(const char* file, unsigned int line, LogSeverity severity, const char* tag,
+                        int error)
+     : data_(new LogMessageData(file, line, severity, tag, error)) {}
+diff --git a/init/block_dev_initializer.cpp b/init/block_dev_initializer.cpp
+index b423f864e3eb3fd7b0f0e8bb602c1dfa66801c0d..864ad073a5e093e0989bae64567487bf18c955cd 100644
+--- a/init/block_dev_initializer.cpp
++++ b/init/block_dev_initializer.cpp
+@@ -13,10 +13,17 @@
+ // limitations under the License.
+ 
+ #include <chrono>
++#include <cerrno>
++#include <cstdio>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <sys/sysmacros.h>
++#include <unistd.h>
+ #include <string_view>
+ #include <vector>
+ 
+ #include <android-base/chrono_utils.h>
++#include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <android-base/strings.h>
+ #include <fs_mgr.h>
+@@ -29,6 +36,44 @@ namespace init {
+ using android::base::Timer;
+ using namespace std::chrono_literals;
+ 
++// The SH-02J's late eMMC partitions are exposed with dynamically allocated
++// block major 259.  On this legacy kernel their initial uevents can be
++// missing while first-stage init is already trying to mount /system and
++// /vendor.  Recreate only an already-present sysfs block device node; this
++// does not invent a partition or alter storage and lets fs_mgr open the
++// physical paths used by the SH-02J fstab.
++static bool CreateBlockNodeFromSysfs(const std::string& name) {
++    if (name.empty() || name.find('/') != std::string::npos) return false;
++
++    const std::string sysfs_path = "/sys/class/block/" + name + "/dev";
++    std::string dev_value;
++    if (!android::base::ReadFileToString(sysfs_path, &dev_value)) return false;
++    dev_value = android::base::Trim(dev_value);
++    const auto separator = dev_value.find(':');
++    if (separator == std::string::npos) return false;
++
++    unsigned major = 0;
++    unsigned minor = 0;
++    if (sscanf(dev_value.c_str(), "%u:%u", &major, &minor) != 2) {
++        return false;
++    }
++
++    const std::string node_path = "/dev/block/" + name;
++    struct stat node_stat;
++    if (!stat(node_path.c_str(), &node_stat)) {
++        return S_ISBLK(node_stat.st_mode) &&
++               node_stat.st_rdev == makedev(major, minor);
++    }
++    if (errno != ENOENT) return false;
++    if (mkdir("/dev/block", 0755) && errno != EEXIST) return false;
++    if (mknod(node_path.c_str(), S_IFBLK | 0600, makedev(major, minor)) &&
++        errno != EEXIST) {
++        return false;
++    }
++    return !stat(node_path.c_str(), &node_stat) && S_ISBLK(node_stat.st_mode) &&
++           node_stat.st_rdev == makedev(major, minor);
++}
++
+ BlockDevInitializer::BlockDevInitializer() : uevent_listener_(16 * 1024 * 1024) {
+     auto boot_devices = android::fs_mgr::GetBootDevices();
+     device_handler_ = std::make_unique<DeviceHandler>(
+@@ -95,6 +140,21 @@ bool BlockDevInitializer::InitDevices(std::set<std::string> devices) {
+     };
+     uevent_listener_.RegenerateUevents(uevent_callback);
+ 
++    // Some legacy eMMC kernels expose the partition in sysfs but do not
++    // replay the uevent in time for the first-stage listener.  A direct
++    // physical fstab entry can still be mounted safely when the node is
++    // recreated from the kernel-provided major:minor pair.  Do this before
++    // the normal 10-second uevent wait because the device watchdog is active
++    // while first-stage init is blocked.
++    for (auto iter = devices.begin(); iter != devices.end();) {
++        if (CreateBlockNodeFromSysfs(*iter)) {
++            LOG(INFO) << "created block node from sysfs: " << *iter;
++            iter = devices.erase(iter);
++        } else {
++            ++iter;
++        }
++    }
++
+     // UeventCallback() will remove found partitions from |devices|. So if it
+     // isn't empty here, it means some partitions are not found.
+     if (!devices.empty()) {
+diff --git a/rootdir/init.rc b/rootdir/init.rc
+index a9af0b094da4e7bbdde03fbe98ca200566e1289e..a75016261c0ef7da349e1a066ab52bc52f90d074 100644
+--- a/rootdir/init.rc
++++ b/rootdir/init.rc
+@@ -758,7 +758,25 @@ on post-fs-data
+ 
+     exec_start derive_sdk
+ 
+-    init_user0
++    # SH-02J FDE-off bring-up: userdata is plain ext4 and p54 is not an
++    # Android 11 metadata filesystem.  The stock init_user0/vold path waits
++    # for the unavailable metadata/keymaster flow and blocks zygote-start.
++    # init_user0
++
++    # Keep the directory preparation normally performed by init_user0.  Both
++    # installd and PackageManager require these user 0 roots before
++    # system_server can finish booting, even when fscrypt is intentionally
++    # disabled for bring-up.
++    mkdir /data/system/users/0 0700 system system encryption=None
++    mkdir /data/misc/profiles/cur/0 0771 system system encryption=None
++    mkdir /data/system_de/0 0770 system system encryption=None
++    mkdir /data/misc_de/0 01771 system misc encryption=None
++    mkdir /data/vendor_de/0 0771 root root encryption=None
++    mkdir /data/user_de/0 0771 system system encryption=None
++    mkdir /data/system_ce/0 0770 system system encryption=None
++    mkdir /data/misc_ce/0 01771 system misc encryption=None
++    mkdir /data/vendor_ce/0 0771 root root encryption=None
++    mkdir /data/media/0 0770 media_rw media_rw encryption=None
+ 
+     # Allow apexd to snapshot and restore device encrypted apex data in the case
+     # of a rollback. This should be done immediately after DE_user data keys
+@@ -777,7 +795,7 @@ on post-fs-data
+     # must uncomment this line, otherwise encrypted filesystems
+     # won't work.
+     # Set indication (checked by vold) that we have finished this action
+-    #setprop vold.post_fs_data_done 1
++    setprop vold.post_fs_data_done 1
+ 
+     # sys.memfd_use set to false by default, which keeps it disabled
+     # until it is confirmed that apps and vendor processes don't make

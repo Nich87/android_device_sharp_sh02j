@@ -1,0 +1,3 @@
+vendor.qcom.PeripheralManager u:object_r:sh02j_peripheral_vndservice:s0
+ShDisplayExtentionManager u:object_r:sh02j_display_vndservice:s0
+display.qservice u:object_r:sh02j_qdisplay_vndservice:s0

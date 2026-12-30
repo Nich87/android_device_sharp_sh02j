@@ -1,0 +1,338 @@
+diff --git a/thermalCommon.cpp b/thermalCommon.cpp
+index 2870a7acd2855f08b4457b1c71e43bde6b10424e..e36f2733851ea65942628c4a48577704dc13f96c 100644
+--- a/thermalCommon.cpp
++++ b/thermalCommon.cpp
+@@ -36,6 +36,7 @@
+ #include <fstream>
+ 
+ #include <android-base/logging.h>
++#include <android-base/parseint.h>
+ #include "thermalCommon.h"
+ 
+ #define MAX_LENGTH		50
+@@ -126,7 +127,7 @@ static int readLineFromFile(std::string_view path, std::string& out)
+ 	if (fd == NULL) {
+ 		LOG(ERROR) << "Path:" << std::string(path) << " file open error.err:"
+ 			<< strerror(errno) << std::endl;
+-		return errno;
++		return -errno;
+ 	}
+ 
+ 	fgets_ret = fgets(buf, MAX_LENGTH, fd);
+@@ -134,7 +135,7 @@ static int readLineFromFile(std::string_view path, std::string& out)
+ 		rv = (int)strlen(buf);
+ 		out.append(buf, rv);
+ 	} else {
+-		rv = ferror(fd);
++		rv = -EIO;
+ 	}
+ 
+ 	fclose(fd);
+@@ -190,8 +191,7 @@ static int get_tzn(std::string sensor_name)
+ 				tdirent->d_name << std::endl;
+ 			continue;
+ 		}
+-		if (!strncmp(buf.c_str(), sensor_name.c_str(),
+-					sensor_name.length())) {
++		if (buf == sensor_name) {
+ 			found = 1;
+ 			break;
+ 		}
+@@ -223,7 +223,7 @@ int ThermalCommon::initialize_sensor(struct target_therm_cfg& cfg, int sens_idx)
+ 			sensor.tzn << std::endl;
+ 		return -1;
+ 	}
+-	if (cfg.type == TemperatureType::CPU)
++	if (cfg.type == TemperatureType::CPU && cfg.label.empty())
+ 		sensor.thresh.name = sensor.t.name =
+ 			std::string("CPU") + std::to_string(sens_idx);
+ 	else
+@@ -232,7 +232,8 @@ int ThermalCommon::initialize_sensor(struct target_therm_cfg& cfg, int sens_idx)
+ 	if (cfg.type == TemperatureType::BCL_PERCENTAGE)
+ 		sensor.mulFactor = 1;
+ 	else
+-		sensor.mulFactor = 1000;
++		sensor.mulFactor = cfg.divisor;
++	sensor.readOnly = cfg.readOnly;
+ 
+ 	sensor.sensor_name = cfg.sensor_list[sens_idx];
+ 	sensor.positiveThresh = cfg.positive_thresh_ramp;
+@@ -293,12 +294,12 @@ int ThermalCommon::initThermalZones(std::vector<struct target_therm_cfg>& cfg)
+ 
+ 	for (it = cfg.begin(); it != cfg.end(); it++)
+ 	{
+-		if (it->type == TemperatureType::CPU) {
++		if (it->type == TemperatureType::CPU && it->label.empty()) {
+ 			if (initializeCpuSensor(*it) < 0)
+ 				return -1;
+ 			continue;
+ 		}
+-		if (initialize_sensor(*it, 0) < 0) {
++		if (initialize_sensor(*it, 0) < 0 && !it->readOnly) {
+ 			return -1;
+ 		}
+ 	}
+@@ -404,12 +405,12 @@ int ThermalCommon::estimateSeverity(struct therm_sensor& sensor)
+ 				!isnan(sensor.thresh.hotThrottlingThresholds[idx]) &&
+ 				temp >=
+ 				(sensor.thresh.hotThrottlingThresholds[idx] -
+-				DEFAULT_HYSTERESIS / sensor.mulFactor)) ||
++				DEFAULT_HYSTERESIS / (sensor.readOnly ? 1000 : sensor.mulFactor))) ||
+ 				(!sensor.positiveThresh &&
+ 				!isnan(sensor.thresh.coldThrottlingThresholds[idx]) &&
+ 				temp <=
+ 				(sensor.thresh.coldThrottlingThresholds[idx] +
+-				DEFAULT_HYSTERESIS / sensor.mulFactor)))
++				DEFAULT_HYSTERESIS / (sensor.readOnly ? 1000 : sensor.mulFactor))))
+ 				break;
+ 			continue;
+ 		}
+@@ -440,7 +441,7 @@ int ThermalCommon::estimateSeverity(struct therm_sensor& sensor)
+ int ThermalCommon::read_temperature(struct therm_sensor& sensor)
+ {
+ 	char file_name[MAX_PATH];
+-	float temp;
++	int temp;
+ 	std::string buf;
+ 	int ret = 0;
+ 
+@@ -453,7 +454,9 @@ int ThermalCommon::read_temperature(struct therm_sensor& sensor)
+ 			" for sensor " << sensor.t.name;
+ 		return -1;
+ 	}
+-	sensor.t.value = (float)std::stoi(buf, nullptr, 0) / (float)sensor.mulFactor;
++	if (!::android::base::ParseInt(buf, &temp))
++		return -1;
++	sensor.t.value = static_cast<float>(temp) / sensor.mulFactor;
+ 	LOG(DEBUG) << "Sensor Name:" << sensor.t.name << ". Temperature:" <<
+ 		(float)sensor.t.value << std::endl;
+ 
+@@ -462,6 +465,8 @@ int ThermalCommon::read_temperature(struct therm_sensor& sensor)
+ 
+ void ThermalCommon::initThreshold(struct therm_sensor& sensor)
+ {
++	if (sensor.readOnly)
++		return;
+ 	char file_name[MAX_PATH] = "";
+ 	std::string buf;
+ 	int ret = 0, idx;
+diff --git a/thermalConfig.cpp b/thermalConfig.cpp
+index 76021200f0fee0a54314c1fd99c1f0fa605c5546..ae1f00b60fa411f63a7324c90717ce5085e58f6a 100644
+--- a/thermalConfig.cpp
++++ b/thermalConfig.cpp
+@@ -30,6 +30,7 @@
+ 
+ #include <unordered_map>
+ #include <android-base/logging.h>
++#include <android-base/parseint.h>
+ #include <android/hardware/thermal/2.0/IThermal.h>
+ 
+ #include "thermalData.h"
+@@ -42,6 +43,30 @@ namespace V2_0 {
+ namespace implementation {
+ 	constexpr std::string_view socIDPath("/sys/devices/soc0/soc_id");
+ 
++	// MSM8937 3.18 reports TSENS and ADC in degrees, battery and PMIC
++	// in millidegrees. msm_thermal owns the trip points. Use the five
++	// mitigation sensors from msm8937.dtsi, not a synthetic per-core map.
++	const std::vector<target_therm_cfg> sensor_cfg_msm8937 = {
++		{TemperatureType::CPU, {"tsens_tz_sensor5"}, "CPU5", 75, 115, 0, true, 1, true},
++		{TemperatureType::CPU, {"tsens_tz_sensor6"}, "CPU6", 75, 115, 0, true, 1, true},
++		{TemperatureType::CPU, {"tsens_tz_sensor7"}, "CPU7", 75, 115, 0, true, 1, true},
++		{TemperatureType::CPU, {"tsens_tz_sensor8"}, "CPU8", 75, 115, 0, true, 1, true},
++		{TemperatureType::CPU, {"tsens_tz_sensor9"}, "CPU9", 75, 115, 0, true, 1, true},
++		{TemperatureType::GPU, {"tsens_tz_sensor10"}, "GPU", 75, 115, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"tsens_tz_sensor0"}, "SoC0", 0, 0, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"tsens_tz_sensor1"}, "SoC1", 0, 0, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"tsens_tz_sensor2"}, "pop_mem", 0, 0, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"tsens_tz_sensor3"}, "SoC3", 0, 0, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"tsens_tz_sensor4"}, "L2_cache_1", 0, 0, 0, true, 1, true},
++		{TemperatureType::SKIN, {"msm_therm"}, "board", 45, 0, 0, true, 1, true},
++		{TemperatureType::SKIN, {"lcd_therm"}, "lcd", 45, 0, 0, true, 1, true},
++		{TemperatureType::UNKNOWN, {"xo_therm"}, "xo", 0, 0, 0, true, 1, true},
++		{TemperatureType::POWER_AMPLIFIER, {"pa_therm0"}, "pa", 75, 0, 0, true, 1, true},
++		{TemperatureType::BATTERY, {"battery"}, "battery", 48000, 60000, 0, true, 1000, true},
++		{TemperatureType::UNKNOWN, {"pm8937_tz"}, "pmic", 95000, 0, 0, true, 1000, true},
++		{TemperatureType::UNKNOWN, {"chg_temp"}, "charger", 75000, 0, 0, true, 1000, true},
++	};
++
+ 	std::vector<std::string> cpu_sensors_bengal =
+ 	{
+ 		"cpuss-2-usr",
+@@ -707,6 +732,7 @@ namespace implementation {
+ 
+ 	const std::unordered_map<int, std::vector<struct target_therm_cfg>>
+ 		msm_soc_map = {
++		{294, sensor_cfg_msm8937},
+ 		{417, sensor_cfg_bengal}, // bengal
+ 		{420, sensor_cfg_bengal},
+ 		{444, sensor_cfg_bengal},
+@@ -778,9 +804,8 @@ namespace implementation {
+ 			LOG(ERROR) <<"soc ID fetch error";
+ 			return;
+ 		}
+-		soc_id = std::stoi(soc_val, nullptr, 0);
+-		if (soc_id <= 0) {
+-			LOG(ERROR) << "Invalid soc ID: " << soc_id;
++		if (!::android::base::ParseInt(soc_val, &soc_id) || soc_id <= 0) {
++			LOG(ERROR) << "Invalid soc ID: " << soc_val;
+ 			return;
+ 		}
+ 		it = msm_soc_map.find(soc_id);
+@@ -789,6 +814,8 @@ namespace implementation {
+ 			return;
+ 		}
+ 		thermalConfig = add_target_config(soc_id, it->second);
++		if (soc_id == 294)
++			return; // battery included above, no BCL zones on this kernel
+ 		for (it_vec = thermalConfig.begin();
+ 				it_vec != thermalConfig.end(); it_vec++) {
+ 			if (it_vec->type == TemperatureType::BCL_PERCENTAGE)
+diff --git a/thermalData.h b/thermalData.h
+index 93eb5cc4d3e44acf09cf6b617e766de0d3a0bf3b..6041a30f880048fc4be2d2f9542af4bc77a79e9c 100644
+--- a/thermalData.h
++++ b/thermalData.h
+@@ -70,12 +70,15 @@ using ::android::hardware::thermal::V2_0::ThrottlingSeverity;
+ 		int shutdwn_thresh;
+ 		int vr_thresh;
+ 		bool positive_thresh_ramp;
++		int divisor = 1000;
++		bool readOnly = false;
+ 	};
+ 
+ 	struct therm_sensor {
+ 		int tzn;
+ 		int mulFactor;
+ 		bool positiveThresh;
++		bool readOnly;
+ 		std::string sensor_name;
+ 		ThrottlingSeverity lastThrottleStatus;
+ 		Temperature t;
+diff --git a/thermalMonitor.cpp b/thermalMonitor.cpp
+index 176d121e9cf1fda723b0ae69ebc8a1c5854adfc4..e860a9e907e1b33786161fcad937e3d0a5efe1fc 100644
+--- a/thermalMonitor.cpp
++++ b/thermalMonitor.cpp
+@@ -132,7 +132,21 @@ ThermalMonitor::ThermalMonitor(const ueventMonitorCB &inp_cb):
+ ThermalMonitor::~ThermalMonitor()
+ {
+ 	monitor_shutdown = true;
+-	th.join();
++	wake.notify_all();
++	if (th.joinable())
++		th.join();
++}
++
++// Legacy msm_thermal owns the trips and does not emit the newer CAF
++// userspace events. A monotonic timeout does not wake a suspended device.
++void ThermalMonitor::startPolling(std::function<void()> sample)
++{
++	th = std::thread([this, sample]() {
++		std::unique_lock<std::mutex> guard(lock);
++		while (!wake.wait_for(guard, std::chrono::seconds(10),
++				[this]() { return stopPolling(); }))
++			sample();
++	});
+ }
+ 
+ void ThermalMonitor::start()
+diff --git a/thermalMonitor.h b/thermalMonitor.h
+index 3b6962f8e5eafb92b70175efd758e37d3d2aa4c1..6195c0ffd94ff85aa989ba450c841171ae7a682d 100644
+--- a/thermalMonitor.h
++++ b/thermalMonitor.h
+@@ -33,6 +33,9 @@
+ #define THERMAL_THERMAL_MONITOR_H__
+ 
+ #include <thread>
++#include <atomic>
++#include <condition_variable>
++#include <mutex>
+ #include <android/hardware/thermal/2.0/IThermal.h>
+ 
+ namespace android {
+@@ -54,9 +57,12 @@ class ThermalMonitor {
+ 			return monitor_shutdown;
+ 		}
+ 		void start();
++		void startPolling(std::function<void()> sample);
+ 	private:
+ 		std::thread th;
+-		bool monitor_shutdown;
++		std::atomic<bool> monitor_shutdown;
++		std::mutex lock;
++		std::condition_variable wake;
+ 		ueventMonitorCB cb;
+ };
+ 
+diff --git a/thermalUtils.cpp b/thermalUtils.cpp
+index 4cd94a227b669baa53a217fe7a6adbc55d9a5cfd..818656eb45170cfe55ad3325c4aab1d83c8892cd 100644
+--- a/thermalUtils.cpp
++++ b/thermalUtils.cpp
+@@ -47,10 +47,10 @@ namespace implementation {
+ ThermalUtils::ThermalUtils(const ueventCB &inp_cb):
+ 	cfg(),
+ 	cmnInst(),
++	cb(inp_cb),
+ 	monitor(std::bind(&ThermalUtils::ueventParse, this,
+ 				std::placeholders::_1,
+-				std::placeholders::_2)),
+-	cb(inp_cb)
++				std::placeholders::_2))
+ {
+ 	int ret = 0;
+ 	std::vector<struct therm_sensor> sensorList;
+@@ -69,7 +69,18 @@ ThermalUtils::ThermalUtils(const ueventCB &inp_cb):
+ 			cmnInst.estimateSeverity(sens);
+ 			cmnInst.initThreshold(sens);
+ 		}
+-		monitor.start();
++		if (therm_cfg.front().readOnly) {
++			monitor.startPolling([this]() {
++				std::lock_guard<std::mutex> guard(sens_cb_mutex);
++				for (auto& entry : thermalConfig) {
++					auto& sensor = entry.second;
++					if (cmnInst.read_temperature(sensor) > 0)
++						Notify(sensor);
++				}
++			});
++		} else {
++			monitor.start();
++		}
+ 	}
+ 	ret = cmnInst.initCdev();
+ 	if (ret > 0) {
+@@ -124,6 +135,8 @@ int ThermalUtils::readTemperatures(hidl_vec<Temperature_1_0>& temp)
+ 		if (sens.t.type > TemperatureType::SKIN)
+ 			continue;
+ 		ret = cmnInst.read_temperature(sens);
++		if (ret < 0 && sens.readOnly)
++			continue;
+ 		if (ret < 0)
+ 			return ret;
+ 		Notify(sens);
+@@ -156,6 +169,8 @@ int ThermalUtils::readTemperatures(bool filterType, TemperatureType type,
+ 		if (filterType && sens.t.type != type)
+ 			continue;
+ 		ret = cmnInst.read_temperature(sens);
++		if (ret < 0 && sens.readOnly)
++			continue;
+ 		if (ret < 0)
+ 			return ret;
+ 		Notify(sens);
+diff --git a/thermalUtils.h b/thermalUtils.h
+index a02f22f76cfeb9ab517ebc9f3f0980c18ddf3229..18206984fa11695a3e95fb3866b10d58af9529da 100644
+--- a/thermalUtils.h
++++ b/thermalUtils.h
+@@ -72,12 +72,12 @@ class ThermalUtils {
+ 		bool is_cdev_init;
+ 		ThermalConfig cfg;
+ 		ThermalCommon cmnInst;
+-		ThermalMonitor monitor;
+ 		std::unordered_map<std::string, struct therm_sensor>
+ 			thermalConfig;
+ 		std::vector<struct therm_cdev> cdevList;
+ 		std::mutex sens_cb_mutex;
+ 		ueventCB cb;
++		ThermalMonitor monitor;
+ 
+ 		void ueventParse(std::string sensor_name, int temp);
+ 		void Notify(struct therm_sensor& sens);

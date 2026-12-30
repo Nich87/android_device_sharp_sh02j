@@ -1,0 +1,11 @@
+{
+    global:
+        pm_client_register;
+        pm_client_unregister;
+        pm_client_connect;
+        pm_client_disconnect;
+        pm_client_event_acknowledge;
+        pm_show_peripherals;
+        pm_service_shutdown;
+    local: *;
+};

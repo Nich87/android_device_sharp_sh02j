@@ -1,0 +1,12 @@
+# Camera status is shared by the HAL and thermal-engine.
+on post-fs-data
+    # Relabel directories created with the generic vendor data label.
+    restorecon_recursive /data/vendor/camera
+    restorecon_recursive /data/vendor/misc/audio
+    restorecon_recursive /data/vendor/audio
+    restorecon_recursive /data/vendor/misc/qti_fp
+    restorecon_recursive /data/vendor/radio
+    restorecon_recursive /data/vendor/location
+    restorecon_recursive /data/vendor/netmgr
+    chown camera camera /sys/module/msm_sensor/parameters/camstatus
+    chmod 0660 /sys/module/msm_sensor/parameters/camstatus

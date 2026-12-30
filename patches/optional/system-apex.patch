@@ -1,0 +1,12 @@
+diff --git a/apexd/apexd.rc b/apexd/apexd.rc
+index f64688f..a34f56b 100644
+--- a/apexd/apexd.rc
++++ b/apexd/apexd.rc
+@@ -12,6 +12,7 @@ service apexd-bootstrap /system/bin/apexd --bootstrap
+     group system
+     oneshot
+     disabled
++    stdio_to_kmsg
+     reboot_on_failure reboot,bootloader,bootstrap-apexd-failed
+ 
+ service apexd-snapshotde /system/bin/apexd --snapshotde

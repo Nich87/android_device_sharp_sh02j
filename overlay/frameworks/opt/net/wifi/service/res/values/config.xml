@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The stock Oreo WLAN stack cannot negotiate SAE. Keep transition-mode APs on WPA2. -->
+    <bool name="config_wifiSaeUpgradeEnabled">false</bool>
+</resources>

@@ -1,0 +1,23 @@
+# The power-supply symlinks resolve to Qualcomm's charger and fuel gauge.
+# Platform charger.te supplies framebuffer, input, Health and reboot access.
+r_dir_file(charger, sysfs_battery_supply)
+allow charger sysfs_leds:lnk_file read;
+allow charger sysfs_leds:dir search;
+allow charger sh02j_backlight:file rw_file_perms;
+r_dir_file(system_server, sysfs_rtc)
+allow system_server frp_block_device:blk_file rw_file_perms;
+get_prop(system_server, userspace_reboot_config_prop)
+get_prop({ system_server bootanim crash_dump }, userspace_reboot_exported_prop)
+get_prop(crash_dump, hwservicemanager_prop)
+get_prop(zygote, exported_camera_prop)
+allow { surfaceflinger bootanim zygote } sh02j_soc_id:file r_file_perms;
+allow ueventd wifi_data_file:dir search;
+allow ueventd sh02j_wlan_config:file r_file_perms;
+
+# fs_mgr invokes mkswap from toolbox before activating the zram swap area.
+allow toolbox ram_device:blk_file { open read write getattr };
+allow init ram_device:blk_file write;
+allow nfc nfc_device:chr_file { read write getattr open };
+
+# On debug builds early apexd also logs to /dev/kmsg_debug.
+userdebug_or_eng(`allow apexd kmsg_debug_device:chr_file write;')

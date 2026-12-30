@@ -1,0 +1,11 @@
+allow qti_init_shell { vendor_shell_exec vendor_toolbox_exec }:file rx_file_perms;
+allow qti_init_shell sh02j_soc_id:file r_file_perms;
+allow qti_init_shell sysfs_battery_supply:dir search;
+allow qti_init_shell sysfs_battery_supply:file r_file_perms;
+allow qti_init_shell sh02j_radio_db:file r_file_perms;
+allow qti_init_shell radio_vendor_data_file:dir { rw_dir_perms create setattr rmdir };
+allow qti_init_shell radio_vendor_data_file:file create_file_perms;
+allow qti_init_shell sysfs_android_usb:dir search;
+allow qti_init_shell sh02j_usb_nofua:file w_file_perms;
+allow vendor_init sh02j_ipv6_ra_proc:file w_file_perms;
+allow qti_init_shell self:global_capability_class_set chown;

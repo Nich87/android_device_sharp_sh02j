@@ -1,0 +1,4 @@
+service vendor.power-sh02j /vendor/bin/hw/android.hardware.power-service.sh02j
+    class hal
+    user root
+    group system

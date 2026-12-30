@@ -1,0 +1,6 @@
+# The stock partitions and board sysfs are also used by system-side services.
+type sh02j_durable_file, file_type;
+type sysfs_battery_supply, sysfs_type, fs_type;
+type sh02j_soc_id, sysfs_type, fs_type;
+type sh02j_wlan_config, file_type, data_file_type, core_data_file_type;
+type sh02j_backlight, sysfs_type, fs_type;

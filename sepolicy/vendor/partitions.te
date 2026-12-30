@@ -1,0 +1,41 @@
+# /firmware is a read-only vfat context mount. /persist and /durable are
+# ext4 and init.target.rc restores the labels of their existing contents.
+allow init sh02j_firmware_file:filesystem { mount relabelto };
+r_dir_file({ ueventd qti_init_shell tee }, sh02j_firmware_file)
+allow { tee tftp_server time_daemon mm_pp_dpps sharp_display display_color shdisplayextentionmanager wcnss_service cnss_daemon } sh02j_persist_file:dir search;
+allow { tee tftp_server } sh02j_persist_file:lnk_file read;
+allow tee sh02j_tee_file:dir create_dir_perms;
+allow tee sh02j_tee_file:file create_file_perms;
+allow tftp_server sh02j_rfs_file:dir create_dir_perms;
+allow tftp_server sh02j_rfs_file:file create_file_perms;
+allow tftp_server sh02j_rfs_file:lnk_file read;
+allow time_daemon sh02j_time_file:dir rw_dir_perms;
+allow time_daemon sh02j_time_file:file create_file_perms;
+allow kernel sh02j_durable_file:dir search;
+allow kernel { sh02j_power_log sh02j_touch_log }:dir rw_dir_perms;
+allow kernel { sh02j_power_log sh02j_touch_log }:file create_file_perms;
+allow tee rpmb_device:blk_file rw_file_perms;
+allow tee self:global_capability_class_set sys_rawio;
+allow { tee qteeconnector hal_keymaster_default hal_gatekeeper_default } tee_device:chr_file rw_file_perms;
+allow time_daemon rtc_device:chr_file rw_file_perms;
+allow tee time_daemon:unix_stream_socket connectto;
+allow init { sh02j_persist_file sh02j_durable_file }:dir mounton;
+allow init { sh02j_persist_block_device sh02j_durable_block_device }:blk_file rw_file_perms;
+allow fsck { sh02j_persist_block_device sh02j_durable_block_device sh02j_tombstones_block_device }:blk_file rw_file_perms;
+
+# The stock read-only DSP ext4 has no usable SELinux xattrs.
+allow init adsprpcd_file:filesystem { mount relabelto };
+r_dir_file(adsprpcd, adsprpcd_file)
+allow installd adsprpcd_file:filesystem quotaget;
+allow ueventd sh02j_persist_file:dir search;
+allow ueventd sh02j_wlan_file:file r_file_perms;
+allow tee block_device:dir { getattr search };
+allow tee sh02j_tee_block_device:blk_file { read write open getattr };
+allowxperm tee rpmb_device:blk_file ioctl 0xb300;
+allow tee self:global_capability_class_set { setuid setgid };
+allow fsck sysfs_battery_supply:dir search;
+allow tftp_server self:global_capability_class_set { chown setpcap setgid setuid net_bind_service };
+allow tftp_server sh02j_rfs_dump_file:dir create_dir_perms;
+allow tftp_server sh02j_rfs_dump_file:file create_file_perms;
+allow time_daemon self:global_capability_class_set { setgid setuid sys_time };
+allow hal_nfc_default { sh02j_firmware_file sh02j_durable_file }:dir search;

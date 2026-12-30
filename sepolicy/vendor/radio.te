@@ -1,0 +1,87 @@
+# Linux 3.18 exposes Qualcomm IPC Router as the generic socket class.
+# Only irsc_util installs security rules (0xc305).
+attribute sh02j_qmi_client;
+typeattribute xtra_daemon sh02j_qmi_client;
+typeattribute rild sh02j_qmi_client;
+typeattribute netmgrd sh02j_qmi_client;
+typeattribute cnd sh02j_qmi_client;
+typeattribute dpmQmiMgr sh02j_qmi_client;
+typeattribute atfwd sh02j_qmi_client;
+typeattribute imsqmidaemon sh02j_qmi_client;
+typeattribute imsdatadaemon sh02j_qmi_client;
+typeattribute rmt_storage sh02j_qmi_client;
+typeattribute tftp_server sh02j_qmi_client;
+typeattribute time_daemon sh02j_qmi_client;
+typeattribute thermal-engine sh02j_qmi_client;
+typeattribute hal_gnss_default sh02j_qmi_client;
+typeattribute wcnss_service sh02j_qmi_client;
+typeattribute hal_wifi_supplicant_default sh02j_qmi_client;
+typeattribute cnss_daemon sh02j_qmi_client;
+allow { sh02j_qmi_client irsc_util } self:socket create_socket_perms;
+allowxperm sh02j_qmi_client self:socket ioctl { 0xc300-0xc304 };
+allowxperm irsc_util self:socket ioctl { 0xc300-0xc305 };
+r_dir_file(sh02j_qmi_client, sysfs_ssr)
+allow vendor_init sysfs_ssr:file w_file_perms;
+
+wakelock_use(rmt_storage)
+wakelock_use(tftp_server)
+allow rmt_storage block_device:dir search;
+allow rmt_storage modem_efs_device:blk_file rw_file_perms;
+allow rmt_storage self:global_capability_class_set { setuid setgid setpcap };
+allow { rild ipacm_diag imsqmidaemon imsdatadaemon } diag_device:chr_file rw_file_perms;
+allow rild radio_vendor_data_file:dir rw_dir_perms;
+allow rild radio_vendor_data_file:file create_file_perms;
+allow rild sh02j_radio_db:file r_file_perms;
+allow rild qmux_socket:dir rw_dir_perms;
+allow rild qmux_socket:sock_file create_file_perms;
+allow { imsqmidaemon imsdatadaemon } ims_socket:sock_file rw_file_perms;
+allow { rild imsqmidaemon imsdatadaemon cnd } netmgr_socket:dir search;
+unix_socket_connect({ rild imsqmidaemon imsdatadaemon cnd }, netmgr, netmgrd)
+
+# The platform transitions /system/bin/*-wrapper-1.0 into netutils_wrapper
+# when called by a vendor domain. Do not execute iptables directly.
+net_domain(netmgrd)
+net_domain(cnd)
+net_domain(imsdatadaemon)
+hwbinder_use(netmgrd)
+hwbinder_use(dpmQmiMgr)
+allow netmgrd system_net_netd_hwservice:hwservice_manager find;
+binder_call(netmgrd, netd)
+allow netmgrd netmgr_socket:dir rw_dir_perms;
+allow netmgrd netmgr_socket:sock_file create_file_perms;
+allow netmgrd netmgr_vendor_data_file:dir rw_dir_perms;
+allow netmgrd netmgr_vendor_data_file:file create_file_perms;
+allow netmgrd self:global_capability_class_set { net_admin net_raw };
+allow netmgrd self:netlink_xfrm_socket { create_socket_perms_no_ioctl nlmsg_read nlmsg_write };
+allow netmgrd self:netlink_route_socket nlmsg_write;
+allow netmgrd self:udp_socket ioctl;
+allowxperm netmgrd self:udp_socket ioctl { priv_sock_ioctls 0x89f0-0x89ff };
+allow netmgrd sysfs_net:file rw_file_perms;
+allow cnd self:netlink_tcpdiag_socket { create_socket_perms_no_ioctl nlmsg_read };
+allow netmgrd qmux_socket:dir search;
+
+allow { netmgrd imsdatadaemon time_daemon cnd qti_iop } sh02j_soc_id:file r_file_perms;
+allow { cnss_daemon netmgrd } sysfs_net:dir search;
+allow netmgrd sh02j_rmnet_proc:file { getattr open write };
+allow netmgrd sh02j_netdev_budget_proc:file { getattr open write };
+allow netutils_wrapper netmgrd:socket { read write };
+allow netmgrd self:global_capability_class_set { setuid setgid setpcap };
+allow netmgrd self:netlink_socket create_socket_perms_no_ioctl;
+allow { netmgrd imsdatadaemon } self:netlink_generic_socket create_socket_perms_no_ioctl;
+allow netutils_wrapper netmgrd:fd use;
+allow netutils_wrapper netmgrd:fifo_file { getattr read write };
+allow netmgrd netutils_wrapper:process sigkill;
+
+# CNE uses a fixed pre-Treble SQLite path. Platform init owns its creation.
+typeattribute cnd data_between_core_and_vendor_violators;
+allow cnd cnd_data_file:dir rw_dir_perms;
+allow cnd cnd_data_file:file create_file_perms;
+allow cnd proc_meminfo:file r_file_perms;
+allow cnd diag_device:chr_file rw_file_perms;
+allowxperm cnd diag_device:chr_file ioctl 0x0020;
+
+r_dir_file(rmt_storage, sysfs_uio)
+allow rmt_storage uio_device:chr_file rw_file_perms;
+allow rmt_storage self:global_capability_class_set net_bind_service;
+# sharedmem_qmi.c counts server starts through this write-only attribute.
+allow rmt_storage sh02j_debugfs_rmts:file { open write };

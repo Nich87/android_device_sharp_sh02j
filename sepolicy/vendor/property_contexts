@@ -1,0 +1,23 @@
+vendor.peripheral.modem.state            u:object_r:vendor_sh02j_peripheral_prop:s0 exact enum OFFLINE ONLINE
+vendor.peripheral.shutdown_critical_list u:object_r:vendor_sh02j_peripheral_prop:s0 exact string
+vendor.wlan.firmware.version           u:object_r:vendor_sh02j_wlan_prop:s0 exact string
+persist.vendor.camera.debug.logfile    u:object_r:vendor_sh02j_camera_prop:s0 exact string
+persist.vendor.radio.                  u:object_r:vendor_sh02j_radio_prop:s0 prefix
+vendor.ims.                            u:object_r:vendor_sh02j_ims_prop:s0 prefix
+vendor.powerhal.init                   u:object_r:vendor_sh02j_power_prop:s0 exact bool
+# These two names and the init service names are fixed by the Oreo stack.
+sys.listeners.registered               u:object_r:vendor_sh02j_tee_ready_prop:s0 exact bool
+service.qti.ims.enabled                u:object_r:vendor_sh02j_ims_start_prop:s0 exact bool
+ctl.start$netmgrd                      u:object_r:vendor_sh02j_ctl_prop:s0 exact string
+ctl.start$vendor.msm_irqbalance         u:object_r:vendor_sh02j_ctl_prop:s0 exact string
+ctl.start$port-bridge                  u:object_r:vendor_sh02j_ctl_prop:s0 exact string
+ctl.start$qti                          u:object_r:vendor_sh02j_ctl_prop:s0 exact string
+vendor.wlan.driver.version             u:object_r:vendor_sh02j_wlan_prop:s0 exact string
+ro.vendor.ril.svdo                     u:object_r:vendor_sh02j_radio_prop:s0 exact bool
+ro.vendor.ril.svlte1x                  u:object_r:vendor_sh02j_radio_prop:s0 exact bool
+wlan.driver.ath                        u:object_r:vendor_sh02j_wlan_config_prop:s0 exact string
+wlan.driver.config                     u:object_r:vendor_sh02j_wlan_config_prop:s0 exact string
+persist.net.doxlat                     u:object_r:vendor_sh02j_xlat_prop:s0 exact bool
+persist.vendor.crash.cnt               u:object_r:vendor_sh02j_crash_count_prop:s0 exact int
+sys.usb.config.encrypt_progress        u:object_r:vendor_sh02j_usb_prop:s0 exact bool
+sys.usb.rps_mask                       u:object_r:vendor_sh02j_usb_prop:s0 exact string

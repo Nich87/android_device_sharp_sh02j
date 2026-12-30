@@ -1,0 +1,6 @@
+[
+  {
+    "repository": "android_kernel_sharp_msm8937",
+    "target_path": "kernel/sharp/msm8937"
+  }
+]

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+cc_library_shared {
+    name: "libandroid_sh02j",
+    stem: "libandroid",
+    vendor: true,
+    compile_multilib: "32",
+    stl: "none",
+    srcs: ["libandroid_shim.c"],
+    version_script: "libandroid.map.txt",
+}

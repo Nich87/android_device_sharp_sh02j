@@ -1,0 +1,8 @@
+/system/bin/sh02j-felica-init                  u:object_r:sh02j_felica_init_exec:s0
+/data/nfc(/.*)?                               u:object_r:nfc_data_file:s0
+/data/system/nfc(/.*)?                        u:object_r:nfc_data_file:s0
+/data/misc/osaifu(/.*)?                       u:object_r:nfc_data_file:s0
+/data/misc/wifi/WCNSS_qcom_cfg\.ini            u:object_r:sh02j_wlan_config:s0
+/file_contexts\.bin                            u:object_r:file_contexts_file:s0
+# Empty mount points on the system root.
+/(tombstones|diagapp|dmac|fota|dsp|frp|misc)(/.*)? u:object_r:rootfs:s0
